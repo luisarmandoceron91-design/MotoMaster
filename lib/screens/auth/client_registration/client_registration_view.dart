@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'client_registration_controller.dart';
 import 'package:moto_master/core/location/colombia_locations.dart';
 import 'package:moto_master/core/auth/admin_auth_controller.dart';
@@ -183,7 +183,18 @@ class _ClientRegistrationViewState extends State<ClientRegistrationView> {
                 : Image.memory(
                     _profilePhotoBytes!,
                     fit: BoxFit.cover,
+                    alignment: Alignment.center,
                     filterQuality: FilterQuality.high,
+                    isAntiAlias: true,
+                    gaplessPlayback: true,
+                    errorBuilder: (_, _, _) => ColoredBox(
+                      color: accentColor,
+                      child: const Icon(
+                        Icons.person_rounded,
+                        size: 42,
+                        color: Colors.white,
+                      ),
+                    ),
                   ),
           ),
         ),
@@ -212,25 +223,28 @@ class _ClientRegistrationViewState extends State<ClientRegistrationView> {
   Future<void> _pickProfilePhoto() async {
     setState(() => _isPickingPhoto = true);
     try {
-      final selection = await FilePicker.platform.pickFiles(
-        type: FileType.image,
-        allowMultiple: false,
-        withData: true,
+      // El selector de galería corrige la orientación de la cámara y conserva
+      // la relación de aspecto. No se recorta ni se estira la foto.
+      final file = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 100,
+        maxWidth: 1600,
+        maxHeight: 1600,
       );
-      if (!mounted || selection == null) return;
+      if (!mounted || file == null) return;
 
-      final file = selection.files.single;
-      if (file.bytes == null) {
+      final bytes = await file.readAsBytes();
+      if (bytes.isEmpty) {
         _showMessage('No fue posible leer la imagen seleccionada.');
         return;
       }
-      if (file.bytes!.lengthInBytes > 1024 * 1024) {
-        _showMessage('La foto debe pesar menos de 1 MB.');
+      if (bytes.lengthInBytes > 4 * 1024 * 1024) {
+        _showMessage('La foto debe pesar menos de 4 MB.');
         return;
       }
 
       setState(() {
-        _profilePhotoBytes = file.bytes;
+        _profilePhotoBytes = bytes;
         _profilePhotoFileName = file.name;
       });
     } catch (_) {

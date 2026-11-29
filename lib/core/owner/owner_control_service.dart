@@ -87,6 +87,27 @@ class OwnerControlService {
 
   bool get hasCloudSession => _client.auth.currentUser != null;
 
+  /// Convierte los errores de las RPC protegidas en una explicación útil para
+  /// el propietario. Las operaciones sensibles conservan la validación de
+  /// seguridad del servidor; nunca se simula un cambio local.
+  String explainControlError(Object error) {
+    final message = error.toString().toLowerCase();
+    if (message.contains('mfa') ||
+        message.contains('aal2') ||
+        message.contains('second factor')) {
+      return 'Esta acción requiere verificación en dos pasos de la cuenta propietaria. '
+          'Actívala antes de volver a intentarlo.';
+    }
+    if (message.contains('platform owner') || message.contains('propietar')) {
+      return 'Esta cuenta no tiene permiso de propietario en la nube. '
+          'Ingresa con la cuenta registrada para el Centro de control.';
+    }
+    if (message.contains('network') || message.contains('socket')) {
+      return 'No se pudo comunicar con la nube. Revisa tu conexión y vuelve a actualizar.';
+    }
+    return 'La nube rechazó el cambio. Actualiza los datos e inténtalo de nuevo.';
+  }
+
   Future<DeveloperSupportContact> getDeveloperSupportContact() =>
       DeveloperSupportContact.load();
 

@@ -1,10 +1,10 @@
 import 'dart:convert';
 import 'dart:async';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:file_saver/file_saver.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/auth/admin_auth_controller.dart';
@@ -1037,13 +1037,25 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
     } catch (_) {
       bytes = null;
     }
-    return CircleAvatar(
-      radius: size / 2,
-      backgroundColor: _panelHigh,
-      backgroundImage: bytes == null ? null : MemoryImage(bytes),
+    return Container(
+      width: size,
+      height: size,
+      clipBehavior: Clip.antiAlias,
+      decoration: const BoxDecoration(shape: BoxShape.circle, color: _panelHigh),
       child: bytes == null
           ? Icon(Icons.person_outline_rounded, color: _accent)
-          : null,
+          : Image.memory(
+              bytes,
+              fit: BoxFit.cover,
+              alignment: Alignment.center,
+              filterQuality: FilterQuality.high,
+              isAntiAlias: true,
+              gaplessPlayback: true,
+              errorBuilder: (_, _, _) => Icon(
+                Icons.person_outline_rounded,
+                color: _accent,
+              ),
+            ),
     );
   }
 
@@ -2668,10 +2680,8 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
         enabled: !suspend,
         reason: changeReason.isEmpty ? 'Reactivación autorizada' : changeReason,
       );
-    } catch (_) {
-      _toast(
-        'El servidor no confirmó el cambio. El taller sigue igual; revisa la conexión de la cuenta propietaria y vuelve a actualizar.',
-      );
+    } catch (error) {
+      _toast(_ownerService.explainControlError(error));
       return;
     }
     await _loadCloudData(silent: true);
@@ -2717,8 +2727,8 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
           accessStatus: 'active',
           reason: 'Pago único confirmado por el propietario',
         );
-      } catch (_) {
-        _toast('No fue posible activar el acceso en la nube.');
+      } catch (error) {
+        _toast(_ownerService.explainControlError(error));
         return;
       }
     }
@@ -2883,8 +2893,8 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
           additionalDays: additionalDays,
           reason: reason,
         );
-      } catch (_) {
-        _toast('No fue posible ampliar la prueba en la nube.');
+      } catch (error) {
+        _toast(_ownerService.explainControlError(error));
         return;
       }
     } else {
@@ -3021,8 +3031,8 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
           grantedDays: grantedDays,
           reason: reason,
         );
-      } catch (_) {
-        error = 'No fue posible guardar la decisión en la nube.';
+      } catch (caughtError) {
+        error = _ownerService.explainControlError(caughtError);
       }
     } else if (workshop.requestAccountEmail != null) {
       error = await _localAdminStore.decideTrialExtension(
@@ -3147,8 +3157,8 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
           confirmationName: workshop.name,
           reason: deletionReason,
         );
-      } catch (_) {
-        _toast('No fue posible mover el taller a la papelera.');
+      } catch (error) {
+        _toast(_ownerService.explainControlError(error));
         return;
       }
     }
@@ -3238,8 +3248,8 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
           workshopId: workshop.id!,
           reason: restoreReason,
         );
-      } catch (_) {
-        _toast('No fue posible recuperar el taller en la nube.');
+      } catch (error) {
+        _toast(_ownerService.explainControlError(error));
         return;
       }
     }
@@ -3365,8 +3375,8 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
           confirmationName: workshop.name,
           reason: purgeReason,
         );
-      } catch (_) {
-        _toast('No fue posible eliminar definitivamente el taller en la nube.');
+      } catch (error) {
+        _toast(_ownerService.explainControlError(error));
         return;
       }
     }
@@ -4212,15 +4222,26 @@ class _OwnerSettingsState extends State<_OwnerSettings> {
           children: [
             Stack(
               children: [
-                CircleAvatar(
-                  radius: 42,
-                  backgroundColor: _panelHigh,
-                  backgroundImage: _avatar == null
-                      ? null
-                      : MemoryImage(_avatar!),
+                Container(
+                  width: 84,
+                  height: 84,
+                  clipBehavior: Clip.antiAlias,
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: _panelHigh,
+                  ),
                   child: _avatar == null
                       ? const Icon(Icons.person_outline, size: 38)
-                      : null,
+                      : Image.memory(
+                          _avatar!,
+                          fit: BoxFit.cover,
+                          alignment: Alignment.center,
+                          filterQuality: FilterQuality.high,
+                          isAntiAlias: true,
+                          gaplessPlayback: true,
+                          errorBuilder: (_, _, _) =>
+                              const Icon(Icons.person_outline, size: 38),
+                        ),
                 ),
                 Positioned(
                   right: 0,
@@ -4522,14 +4543,16 @@ class _OwnerSettingsState extends State<_OwnerSettings> {
   );
 
   Future<void> _pickAvatar() async {
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.image,
-      withData: true,
+    final image = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 100,
+      maxWidth: 1600,
+      maxHeight: 1600,
     );
-    final bytes = result?.files.single.bytes;
+    final bytes = image == null ? null : await image.readAsBytes();
     if (bytes == null || bytes.isEmpty || !mounted) return;
-    if (bytes.length > 2 * 1024 * 1024) {
-      _toast('La foto debe pesar menos de 2 MB.');
+    if (bytes.length > 4 * 1024 * 1024) {
+      _toast('La foto debe pesar menos de 4 MB.');
       return;
     }
     setState(() => _avatar = bytes);
