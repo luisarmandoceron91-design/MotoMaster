@@ -5,6 +5,7 @@ import 'package:file_saver/file_saver.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/auth/admin_auth_controller.dart';
@@ -4032,6 +4033,7 @@ class _OwnerSettingsState extends State<_OwnerSettings> {
   bool _showCurrentPassword = false;
   bool _showNewPassword = false;
   bool _showConfirmPassword = false;
+  bool _mfaBusy = false;
 
   @override
   void initState() {
@@ -4335,12 +4337,24 @@ class _OwnerSettingsState extends State<_OwnerSettings> {
         constraints: const BoxConstraints(maxWidth: 430),
         child: Column(
           children: [
-            SwitchListTile(
+            ListTile(
               contentPadding: EdgeInsets.zero,
-              value: _twoFactor,
-              onChanged: (value) => setState(() => _twoFactor = value),
+              leading: Icon(Icons.phonelink_lock_outlined, color: _accent),
               title: const Text('Verificación en dos pasos'),
-              subtitle: const Text('Protege la cuenta con correo o celular.'),
+              subtitle: const Text(
+                'Necesaria para activar, restaurar o administrar talleres en la nube.',
+              ),
+              trailing: FilledButton.icon(
+                onPressed: _mfaBusy ? null : _configureTwoFactor,
+                icon: _mfaBusy
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.security_outlined, size: 17),
+                label: Text(_twoFactor ? 'Verificar ahora' : 'Configurar'),
+              ),
             ),
             const Divider(color: _border),
             _field(
@@ -4556,6 +4570,146 @@ class _OwnerSettingsState extends State<_OwnerSettings> {
       return;
     }
     setState(() => _avatar = bytes);
+  }
+
+  Future<void> _configureTwoFactor() async {
+    final client = ApiClient().client;
+    if (client.auth.currentUser == null) {
+      _toast('Inicia sesión con la cuenta propietaria conectada a la nube.');
+      return;
+    }
+    setState(() => _mfaBusy = true);
+    try {
+      final factors = await client.auth.mfa.listFactors();
+      if (factors.totp.isNotEmpty) {
+        final level = client.auth.mfa.getAuthenticatorAssuranceLevel();
+        if (level.currentLevel == AuthenticatorAssuranceLevels.aal2) {
+          if (mounted) {
+            setState(() => _twoFactor = true);
+            _toast('La verificación en dos pasos ya está activa en esta sesión.');
+          }
+          return;
+        }
+        await _verifyTwoFactorCode(client, factors.totp.first.id);
+        return;
+      }
+
+      final enrollment = await client.auth.mfa.enroll(
+        factorType: FactorType.totp,
+        issuer: 'Moto Master',
+        friendlyName: 'Centro de control',
+      );
+      final totp = enrollment.totp;
+      if (totp == null) {
+        throw StateError('No fue posible generar el código de seguridad.');
+      }
+      if (!mounted) return;
+      final continueEnrollment = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => AlertDialog(
+          icon: Icon(Icons.qr_code_2_rounded, color: _accent),
+          title: const Text('Configura tu autenticador'),
+          content: SizedBox(
+            width: 330,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'Abre Google Authenticator, Microsoft Authenticator o Authy y escanea este código. Después pulsa “Ya lo escaneé”.',
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 16),
+                Container(
+                  color: Colors.white,
+                  padding: const EdgeInsets.all(12),
+                  child: QrImageView(
+                    data: totp.uri,
+                    size: 210,
+                    backgroundColor: Colors.white,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'Si no puedes escanearlo, agrega una cuenta manual y escribe esta clave:',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: _muted, fontSize: 12),
+                ),
+                const SizedBox(height: 6),
+                SelectableText(
+                  totp.secret,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Ya lo escaneé'),
+            ),
+          ],
+        ),
+      );
+      if (continueEnrollment == true) {
+        await _verifyTwoFactorCode(client, enrollment.id);
+      }
+    } on AuthException catch (error) {
+      _toast(error.message);
+    } catch (_) {
+      _toast('No fue posible configurar la verificación. Revisa tu conexión e inténtalo de nuevo.');
+    } finally {
+      if (mounted) setState(() => _mfaBusy = false);
+    }
+  }
+
+  Future<void> _verifyTwoFactorCode(SupabaseClient client, String factorId) async {
+    final codeController = TextEditingController();
+    final code = await showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        icon: Icon(Icons.verified_user_outlined, color: _success),
+        title: const Text('Confirma el código'),
+        content: TextField(
+          controller: codeController,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          maxLength: 6,
+          decoration: const InputDecoration(
+            labelText: 'Código de 6 dígitos',
+            prefixIcon: Icon(Icons.password_outlined),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, codeController.text),
+            child: const Text('Verificar'),
+          ),
+        ],
+      ),
+    );
+    codeController.dispose();
+    if (code == null || code.trim().length != 6) {
+      if (mounted && code != null) _toast('Escribe los 6 dígitos del autenticador.');
+      return;
+    }
+    await client.auth.mfa.challengeAndVerify(
+      factorId: factorId,
+      code: code.trim(),
+    );
+    if (!mounted) return;
+    setState(() => _twoFactor = true);
+    _toast('Verificación activada. Ya puedes usar las funciones de control en la nube.');
   }
 
   Future<void> _save() async {
