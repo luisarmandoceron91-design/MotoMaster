@@ -4472,16 +4472,29 @@ class _OwnerSettingsState extends State<_OwnerSettings> {
               subtitle: const Text(
                 'Necesaria para activar, restaurar o administrar talleres en la nube.',
               ),
-              trailing: FilledButton.icon(
-                onPressed: _mfaBusy ? null : _configureTwoFactor,
-                icon: _mfaBusy
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.security_outlined, size: 17),
-                label: Text(_twoFactor ? 'Verificar ahora' : 'Configurar'),
+              trailing: Wrap(
+                spacing: 8,
+                children: [
+                  if (_twoFactor)
+                    OutlinedButton.icon(
+                      onPressed: _mfaBusy
+                          ? null
+                          : () => _configureTwoFactor(replaceExisting: true),
+                      icon: const Icon(Icons.qr_code_2_rounded, size: 17),
+                      label: const Text('Nuevo QR'),
+                    ),
+                  FilledButton.icon(
+                    onPressed: _mfaBusy ? null : _configureTwoFactor,
+                    icon: _mfaBusy
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.security_outlined, size: 17),
+                    label: Text(_twoFactor ? 'Verificar' : 'Configurar'),
+                  ),
+                ],
               ),
             ),
             const Divider(color: _border),
@@ -4700,7 +4713,7 @@ class _OwnerSettingsState extends State<_OwnerSettings> {
     setState(() => _avatar = bytes);
   }
 
-  Future<void> _configureTwoFactor() async {
+  Future<void> _configureTwoFactor({bool replaceExisting = false}) async {
     final client = ApiClient().client;
     if (client.auth.currentUser == null) {
       _toast('Inicia sesión con la cuenta propietaria conectada a la nube.');
@@ -4709,7 +4722,40 @@ class _OwnerSettingsState extends State<_OwnerSettings> {
     setState(() => _mfaBusy = true);
     try {
       final factors = await client.auth.mfa.listFactors();
+      if (!mounted) return;
+      String? previousFactorId;
       if (factors.totp.isNotEmpty) {
+        if (replaceExisting) {
+          final confirmed = await showDialog<bool>(
+            context: context,
+            builder: (dialogContext) => AlertDialog(
+              icon: Icon(Icons.qr_code_2_rounded, color: _accent),
+              title: const Text('Generar un QR nuevo'),
+              content: const Text(
+                'Se verificará tu código actual y luego podrás escanear un QR nuevo en otro celular. '
+                'El QR anterior dejará de servir únicamente cuando confirmes el código del nuevo dispositivo.',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext, false),
+                  child: const Text('Cancelar'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(dialogContext, true),
+                  child: const Text('Continuar'),
+                ),
+              ],
+            ),
+          );
+          if (confirmed != true || !mounted) return;
+          final verifiedCurrent = await _verifyTwoFactorCode(
+            client,
+            factors.totp.first.id,
+            successMessage: 'Código actual verificado. Escanea el nuevo QR.',
+          );
+          if (!verifiedCurrent) return;
+          previousFactorId = factors.totp.first.id;
+        } else {
         final level = client.auth.mfa.getAuthenticatorAssuranceLevel();
         if (level.currentLevel == AuthenticatorAssuranceLevels.aal2) {
           if (mounted) {
@@ -4720,6 +4766,7 @@ class _OwnerSettingsState extends State<_OwnerSettings> {
         }
         await _verifyTwoFactorCode(client, factors.totp.first.id);
         return;
+        }
       }
 
       final enrollment = await client.auth.mfa.enroll(
@@ -4785,7 +4832,19 @@ class _OwnerSettingsState extends State<_OwnerSettings> {
         ),
       );
       if (continueEnrollment == true) {
-        await _verifyTwoFactorCode(client, enrollment.id);
+        final verifiedNew = await _verifyTwoFactorCode(
+          client,
+          enrollment.id,
+          successMessage: previousFactorId == null
+              ? 'Verificación activada. Ya puedes usar las funciones de control en la nube.'
+              : 'Nuevo Google Authenticator configurado correctamente.',
+        );
+        if (verifiedNew && previousFactorId != null) {
+          await client.auth.mfa.unenroll(previousFactorId);
+          if (mounted) {
+            _toast('El QR anterior fue reemplazado de forma segura.');
+          }
+        }
       }
     } on AuthException catch (error) {
       _toast(error.message);
@@ -4796,7 +4855,11 @@ class _OwnerSettingsState extends State<_OwnerSettings> {
     }
   }
 
-  Future<void> _verifyTwoFactorCode(SupabaseClient client, String factorId) async {
+  Future<bool> _verifyTwoFactorCode(
+    SupabaseClient client,
+    String factorId, {
+    String? successMessage,
+  }) async {
     final codeController = TextEditingController();
     final code = await showDialog<String>(
       context: context,
@@ -4829,15 +4892,19 @@ class _OwnerSettingsState extends State<_OwnerSettings> {
     codeController.dispose();
     if (code == null || code.trim().length != 6) {
       if (mounted && code != null) _toast('Escribe los 6 dígitos del autenticador.');
-      return;
+      return false;
     }
     await client.auth.mfa.challengeAndVerify(
       factorId: factorId,
       code: code.trim(),
     );
-    if (!mounted) return;
+    if (!mounted) return true;
     setState(() => _twoFactor = true);
-    _toast('Verificación activada. Ya puedes usar las funciones de control en la nube.');
+    _toast(
+      successMessage ??
+          'Verificación activada. Ya puedes usar las funciones de control en la nube.',
+    );
+    return true;
   }
 
   Future<void> _save() async {
