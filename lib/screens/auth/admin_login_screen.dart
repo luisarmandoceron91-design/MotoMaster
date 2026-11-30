@@ -67,6 +67,11 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
       'Taller desactivado. Comunícate con el desarrollador del software '
       'para solicitar la activación: $_ownerContact.';
 
+  String get _expiredMessage =>
+      'El tiempo de prueba de este taller venció. Comunícate con el '
+      'desarrollador del software para activar el acceso permanentemente: '
+      '$_ownerContact.';
+
   @override
   void initState() {
     super.initState();
@@ -322,7 +327,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
           final message =
               localAccount.accessState == WorkshopAccessState.suspended
               ? _suspendedMessage
-              : 'El acceso de prueba venció. Solicita más tiempo al propietario de la plataforma.';
+              : _expiredMessage;
           setState(() => _loginError = message);
           return;
         }
@@ -382,8 +387,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
         await AuthService().signOut();
         if (mounted) {
           setState(
-            () => _loginError =
-                'El acceso de prueba venció. Solicita más tiempo al propietario de la plataforma.',
+            () => _loginError = _expiredMessage,
           );
         }
         return;
@@ -688,8 +692,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
         await AuthService().signOut();
         if (mounted) {
           setState(
-            () => _loginError =
-                'El acceso de prueba venció. Solicita más tiempo al propietario de la plataforma.',
+            () => _loginError = _expiredMessage,
           );
         }
         return;

@@ -143,13 +143,21 @@ class _TrialAccessGateState extends State<_TrialAccessGate> {
   RealtimeChannel? _availabilityChannel;
   bool _showingDeactivation = false;
   bool _workshopDeactivatedInCloud = false;
+  DeveloperSupportContact _supportContact = DeveloperSupportContact.fallback;
 
   @override
   void initState() {
     super.initState();
     _refresh();
+    _loadSupportContact();
     _listenForWorkshopAvailability();
     _timer = Timer.periodic(const Duration(seconds: 5), (_) => _refresh());
+  }
+
+  Future<void> _loadSupportContact() async {
+    final contact = await DeveloperSupportContact.load();
+    if (!mounted) return;
+    setState(() => _supportContact = contact);
   }
 
   void _listenForWorkshopAvailability() {
@@ -313,12 +321,28 @@ class _TrialAccessGateState extends State<_TrialAccessGate> {
                     Text(
                       suspended
                           ? 'El propietario de la plataforma debe reactivar este taller.'
-                          : 'Los 3 días de prueba terminaron. Tus datos siguen protegidos; activa el acceso definitivo mediante un pago único.',
+                          : 'El tiempo de prueba de este taller venció. Tus datos siguen protegidos, pero el administrador no puede continuar hasta activar el acceso permanentemente.',
                       textAlign: TextAlign.center,
                       style: const TextStyle(height: 1.45),
                     ),
                     const SizedBox(height: 22),
                     if (!suspended) ...[
+                      const Text(
+                        'Comunícate con el desarrollador del software para activar el taller:',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Correo: ${_supportContact.email}',
+                        textAlign: TextAlign.center,
+                      ),
+                      if (_supportContact.phone.trim().isNotEmpty)
+                        Text(
+                          'Teléfono: ${_supportContact.phone.trim()}',
+                          textAlign: TextAlign.center,
+                        ),
+                      const SizedBox(height: 18),
                       OutlinedButton.icon(
                         onPressed: _requestMoreTime,
                         icon: const Icon(Icons.more_time_rounded),
