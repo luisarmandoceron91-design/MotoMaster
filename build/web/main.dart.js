@@ -145302,7 +145302,7 @@ J.AQ(g,0)
 g=j
 e=g==null?null:J.bwk(g)
 i=e==null?"":e
-g=A.bo("^\\\\d{6}$",!0,!1)
+g=A.bo("^\\d{6}$",!0,!1)
 if(!g.b.test(i)){if(j!=null)n.cP("Escribe los 6 d\xedgitos de Google Authenticator.")
 q=!1
 s=1

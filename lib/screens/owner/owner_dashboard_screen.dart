@@ -2673,7 +2673,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
       );
       codeController.dispose();
       final normalizedCode = code?.trim() ?? '';
-      if (!RegExp(r'^\\d{6}$').hasMatch(normalizedCode)) {
+      if (!RegExp(r'^\d{6}$').hasMatch(normalizedCode)) {
         if (code != null) {
           _toast('Escribe los 6 dígitos de Google Authenticator.');
         }
