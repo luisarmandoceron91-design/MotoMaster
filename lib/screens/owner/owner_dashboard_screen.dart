@@ -2604,6 +2604,99 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
     }
   }
 
+  Future<bool> _confirmOwnerMfaForAction(String action) async {
+    final client = ApiClient().client;
+    if (client.auth.currentUser == null) {
+      _toast(
+        'Inicia el Centro de control con la cuenta propietaria conectada a la nube.',
+      );
+      return false;
+    }
+
+    try {
+      final factors = await client.auth.mfa.listFactors();
+      if (factors.totp.isEmpty) {
+        _toast(
+          'Configura Google Authenticator una sola vez en Mi perfil > Acceso y seguridad.',
+        );
+        return false;
+      }
+      if (!mounted) return false;
+
+      final codeController = TextEditingController();
+      final code = await showDialog<String>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => AlertDialog(
+          icon: Icon(Icons.phonelink_lock_outlined, color: _accent),
+          title: Text('Confirma: $action'),
+          content: SizedBox(
+            width: 420,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Abre Google Authenticator y escribe el código actual de seis dígitos. '
+                  'No necesitas salir de esta pantalla.',
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: codeController,
+                  autofocus: true,
+                  keyboardType: TextInputType.number,
+                  maxLength: 6,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  decoration: const InputDecoration(
+                    labelText: 'Código de Google Authenticator',
+                    hintText: '000000',
+                    prefixIcon: Icon(Icons.security_outlined),
+                  ),
+                  onSubmitted: (value) => Navigator.pop(dialogContext, value),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton.icon(
+              onPressed: () =>
+                  Navigator.pop(dialogContext, codeController.text),
+              icon: const Icon(Icons.verified_user_outlined),
+              label: const Text('Verificar código'),
+            ),
+          ],
+        ),
+      );
+      codeController.dispose();
+      final normalizedCode = code?.trim() ?? '';
+      if (!RegExp(r'^\\d{6}$').hasMatch(normalizedCode)) {
+        if (code != null) {
+          _toast('Escribe los 6 dígitos de Google Authenticator.');
+        }
+        return false;
+      }
+
+      await client.auth.mfa.challengeAndVerify(
+        factorId: factors.totp.first.id,
+        code: normalizedCode,
+      );
+      if (mounted) {
+        _toast('Código verificado. Acción autorizada.');
+      }
+      return true;
+    } on AuthException catch (error) {
+      _toast(error.message);
+      return false;
+    } catch (_) {
+      _toast('No fue posible verificar el código. Inténtalo de nuevo.');
+      return false;
+    }
+  }
+
   Future<void> _controlWorkshop(_Workshop workshop) async {
     final suspend = workshop.status != 'Suspendido';
     final reason = TextEditingController();
@@ -2675,6 +2768,11 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
       );
       return;
     }
+    if (!await _confirmOwnerMfaForAction(
+      suspend ? 'desactivar taller' : 'activar taller',
+    )) {
+      return;
+    }
     try {
       await _ownerService.setWorkshopAvailability(
         workshopId: workshop.id!,
@@ -2722,6 +2820,9 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
       return;
     }
     if (_usingCloudData && !workshop.isLocalRecord) {
+      if (!await _confirmOwnerMfaForAction('activar acceso permanente')) {
+        return;
+      }
       try {
         await _ownerService.setWorkshopAccess(
           workshopId: workshop.id!,
@@ -2888,6 +2989,9 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
         : DateTime.now();
     var newEnd = base.add(Duration(days: additionalDays));
     if (_usingCloudData && !workshop.isLocalRecord) {
+      if (!await _confirmOwnerMfaForAction('ampliar prueba del taller')) {
+        return;
+      }
       try {
         newEnd = await _ownerService.extendWorkshopTrial(
           workshopId: workshop.id!,
@@ -3025,6 +3129,9 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
     if (_usingCloudData &&
         !workshop.isLocalRecord &&
         workshop.extensionRequestId != null) {
+      if (!await _confirmOwnerMfaForAction('decidir solicitud de prueba')) {
+        return;
+      }
       try {
         newEnd = await _ownerService.decideTrialExtension(
           requestId: workshop.extensionRequestId!,
@@ -3152,6 +3259,9 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
     if (confirmed != true || !mounted) return;
 
     if (_usingCloudData && !workshop.isLocalRecord && workshop.id != null) {
+      if (!await _confirmOwnerMfaForAction('mover taller a la papelera')) {
+        return;
+      }
       try {
         await _ownerService.deleteWorkshop(
           workshopId: workshop.id!,
@@ -3244,6 +3354,9 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
     reason.dispose();
     if (confirmed != true || !mounted) return;
     if (_usingCloudData && !workshop.isLocalRecord && workshop.id != null) {
+      if (!await _confirmOwnerMfaForAction('restaurar taller')) {
+        return;
+      }
       try {
         await _ownerService.restoreWorkshop(
           workshopId: workshop.id!,
@@ -3370,6 +3483,9 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
     if (confirmed != true || !mounted) return;
 
     if (_usingCloudData && !workshop.isLocalRecord) {
+      if (!await _confirmOwnerMfaForAction('eliminar taller definitivamente')) {
+        return;
+      }
       try {
         await _ownerService.purgeWorkshop(
           workshopId: workshop.id!,
@@ -3536,6 +3652,18 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
   Future<int> _saveWorkshopAccessChanges(
     Map<_Workshop, bool> selections,
   ) async {
+    final hasChanges = selections.entries.any((entry) {
+      final workshop = entry.key;
+      final wasEnabled =
+          workshop.status == 'Activo' || workshop.status == 'Prueba';
+      return entry.value != wasEnabled && workshop.id != null;
+    });
+    if (hasChanges &&
+        _usingCloudData &&
+        _ownerService.hasCloudSession &&
+        !await _confirmOwnerMfaForAction('guardar cambios de acceso')) {
+      return selections.length;
+    }
     var failures = 0;
     for (final entry in selections.entries) {
       final workshop = entry.key;
