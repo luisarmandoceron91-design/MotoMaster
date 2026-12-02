@@ -94,9 +94,11 @@ class OwnerControlService {
     final message = error.toString().toLowerCase();
     if (message.contains('mfa') ||
         message.contains('aal2') ||
-        message.contains('second factor')) {
+        message.contains('second factor') ||
+        message.contains('verificacion en dos pasos') ||
+        message.contains('verificación en dos pasos')) {
       return 'Esta acción requiere verificación en dos pasos de la cuenta propietaria. '
-          'Actívala antes de volver a intentarlo.';
+          'Escribe un código nuevo de Google Authenticator e inténtalo antes de que cambie.';
     }
     if (message.contains('platform owner') || message.contains('propietar')) {
       return 'Esta cuenta no tiene permiso de propietario en la nube. '
@@ -104,6 +106,12 @@ class OwnerControlService {
     }
     if (message.contains('network') || message.contains('socket')) {
       return 'No se pudo comunicar con la nube. Revisa tu conexión y vuelve a actualizar.';
+    }
+    if (message.contains('function') || message.contains('rpc')) {
+      return 'La función segura de la nube aún no está actualizada. Vuelve a cargar la aplicación e inténtalo de nuevo.';
+    }
+    if (message.contains('permission denied') || message.contains('not authorized')) {
+      return 'La cuenta conectada no tiene permiso de propietario en la nube. Cierra sesión e ingresa con la cuenta de control.';
     }
     return 'La nube rechazó el cambio. Actualiza los datos e inténtalo de nuevo.';
   }

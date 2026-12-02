@@ -2684,6 +2684,13 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
         factorId: factors.totp.first.id,
         code: normalizedCode,
       );
+      final assurance = client.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (assurance.currentLevel != AuthenticatorAssuranceLevels.aal2) {
+        _toast(
+          'El código fue aceptado, pero la nube no actualizó la sesión segura. Espera un código nuevo e inténtalo otra vez.',
+        );
+        return false;
+      }
       if (mounted) {
         _toast('Código verificado. Acción autorizada.');
       }
@@ -4700,16 +4707,9 @@ class _OwnerSettingsState extends State<_OwnerSettings> {
   Future<void> _pickAvatar() async {
     final image = await ImagePicker().pickImage(
       source: ImageSource.gallery,
-      imageQuality: 100,
-      maxWidth: 1600,
-      maxHeight: 1600,
     );
     final bytes = image == null ? null : await image.readAsBytes();
     if (bytes == null || bytes.isEmpty || !mounted) return;
-    if (bytes.length > 4 * 1024 * 1024) {
-      _toast('La foto debe pesar menos de 4 MB.');
-      return;
-    }
     setState(() => _avatar = bytes);
   }
 
