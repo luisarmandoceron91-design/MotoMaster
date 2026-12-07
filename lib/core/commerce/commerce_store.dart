@@ -74,13 +74,45 @@ class CommerceStore {
         await prefs.setBool(migrationKey, true);
       }
       try {
-        final rows = await ApiClient().client
+        var rows = await ApiClient().client
             .from('products')
             .select()
             .eq('workshop_id', workshopId);
-        final cloud = rows
+        var cloud = rows
             .map((row) => _cloudProduct(Map<String, dynamic>.from(row)))
             .toList();
+        // Recuperación segura de publicaciones antiguas: si el producto sigue
+        // guardado en este taller pero aún no existe en la nube, lo intentamos
+        // publicar otra vez. Esto evita que el inventario muestre solamente
+        // parte de los repuestos después de una migración o cambio de equipo.
+        final missingFromCloud = localForWorkshop.where((local) {
+          return !cloud.any(
+            (remote) =>
+                remote.id == local.id ||
+                (remote.sku.isNotEmpty && remote.sku == local.sku),
+          );
+        }).toList(growable: false);
+        var recoveredAny = false;
+        for (final product in missingFromCloud) {
+          try {
+            await ApiClient().client
+                .from('products')
+                .upsert(_cloudMigrationPayload(product));
+            recoveredAny = true;
+          } catch (_) {
+            // El cliente no tiene permiso para publicar y un producto dañado
+            // no debe esconder los demás registros válidos del inventario.
+          }
+        }
+        if (recoveredAny) {
+          rows = await ApiClient().client
+              .from('products')
+              .select()
+              .eq('workshop_id', workshopId);
+          cloud = rows
+              .map((row) => _cloudProduct(Map<String, dynamic>.from(row)))
+              .toList();
+        }
         // Supabase es la fuente oficial una vez completada la migración. Si
         // queda algún envío pendiente conservamos temporalmente ese producto
         // en el teléfono para reintentarlo, en vez de perderlo al actualizar.

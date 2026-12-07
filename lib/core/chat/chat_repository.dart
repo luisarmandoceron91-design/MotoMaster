@@ -227,6 +227,27 @@ class ChatRepository {
         .toList(growable: false);
   }
 
+  /// Recupera el perfil de un chat abierto desde una notificación. En ese
+  /// recorrido todavía no existe una tarjeta de la bandeja en memoria, por lo
+  /// que sin esta consulta el encabezado terminaba mostrando solo “Cliente”.
+  Future<WorkshopChatPreview?> workshopPreviewForConversation(
+    String conversationId,
+  ) async {
+    final conversation = await _client
+        .from('conversations')
+        .select('id, workshop_id, client_id, last_message_at')
+        .eq('id', conversationId)
+        .maybeSingle();
+    if (conversation == null) return null;
+    final workshopId = conversation['workshop_id']?.toString() ?? '';
+    if (workshopId.isEmpty) return null;
+    final previews = await workshopPreviews(
+      workshopId: workshopId,
+      conversations: [Map<String, dynamic>.from(conversation)],
+    );
+    return previews.isEmpty ? null : previews.first;
+  }
+
   Future<void> markConversationRead(String conversationId) async {
     if (_client.auth.currentUser == null) return;
     // Una falla al marcar como leído nunca debe impedir abrir el chat.

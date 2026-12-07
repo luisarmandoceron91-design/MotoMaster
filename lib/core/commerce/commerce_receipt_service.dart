@@ -23,9 +23,10 @@ class CommerceReceiptService {
           pw.SizedBox(height: 8),
           pw.Text(order.workshopName),
           pw.Text('Documento: ${order.receiptNumber}'),
-          pw.Text('Fecha: ${_date(order.createdAt)}'),
+          pw.Text('Fecha y hora: ${_dateTime(order.createdAt)}'),
           pw.Divider(),
-          _row('Cliente', order.clientName),
+          _row('Comprador', order.clientName),
+          _row('Identificador del pedido', order.id),
           _row('Producto', order.productName),
           _row('Cantidad', '${order.quantity}'),
           _row('Valor unitario', commerceMoney(order.unitPriceCents)),
@@ -98,7 +99,7 @@ class CommerceReceiptService {
                     ticket.invoiceNumber,
                     style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
                   ),
-                  pw.Text(_date(ticket.createdAt)),
+                  pw.Text(_dateTime(ticket.createdAt)),
                 ],
               ),
             ],
@@ -175,4 +176,7 @@ class CommerceReceiptService {
 
   String _date(DateTime value) =>
       '${value.day.toString().padLeft(2, '0')}/${value.month.toString().padLeft(2, '0')}/${value.year}';
+
+  String _dateTime(DateTime value) =>
+      '${_date(value)} ${value.hour.toString().padLeft(2, '0')}:${value.minute.toString().padLeft(2, '0')}';
 }

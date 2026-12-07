@@ -2769,7 +2769,7 @@ class _WorkshopChatPanel extends StatelessWidget {
     if (conversationId.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         onInitialConversationOpened?.call();
-        _openConversation(context, conversationId);
+        _openInitialConversation(context, conversationId);
       });
     }
     return Align(
@@ -2970,6 +2970,34 @@ class _WorkshopChatPanel extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+
+  Future<void> _openInitialConversation(
+    BuildContext context,
+    String conversationId,
+  ) async {
+    final repository = ChatRepository();
+    var clientName = 'Cliente';
+    String? avatarUrl;
+    try {
+      final preview = await repository.workshopPreviewForConversation(
+        conversationId,
+      );
+      if (preview != null) {
+        clientName = preview.clientName;
+        avatarUrl = preview.avatarUrl;
+      }
+    } catch (_) {
+      // Si una conexión se interrumpe, el chat sigue abriendo; la cabecera
+      // usará “Cliente” únicamente como respaldo temporal.
+    }
+    if (!context.mounted) return;
+    await _openConversation(
+      context,
+      conversationId,
+      clientName: clientName,
+      avatarUrl: avatarUrl,
     );
   }
 
@@ -3312,9 +3340,15 @@ class _WorkshopChatPanel extends StatelessWidget {
                       return ListView.builder(
                         controller: messageScrollController,
                         padding: const EdgeInsets.only(bottom: 88),
-                        itemCount: messages.length,
+                        itemCount: messages.length + 1,
                         itemBuilder: (context, index) {
-                          final message = messages[index];
+                          if (index == 0) {
+                            return _ChatWelcomeBanner(
+                              workshopName: brand.name,
+                              accent: brand.accentColor,
+                            );
+                          }
+                          final message = messages[index - 1];
                           final mine =
                               message['sender_id'] == repository.currentUserId;
                           return Align(
@@ -3672,6 +3706,12 @@ class _AdminCloudMessage extends StatelessWidget {
                           context,
                           url: url,
                           fileName: fileName,
+                          onDelete: own
+                              ? (viewerContext) => _deleteOwnAttachment(
+                                    viewerContext,
+                                    context,
+                                  )
+                              : null,
                         )
                       : ChatAttachmentActions.download(
                           context,
@@ -3694,6 +3734,18 @@ class _AdminCloudMessage extends StatelessWidget {
                             const Icon(Icons.download_for_offline_outlined),
                             const SizedBox(width: 8),
                             Flexible(child: Text(fileName)),
+                            if (own)
+                              IconButton(
+                                tooltip: 'Eliminar archivo',
+                                color: Colors.redAccent,
+                                onPressed: () => _deleteOwnAttachment(
+                                  context,
+                                  context,
+                                ),
+                                icon: const Icon(
+                                  Icons.delete_outline_rounded,
+                                ),
+                              ),
                           ],
                         ),
                 );
@@ -3710,6 +3762,70 @@ class _AdminCloudMessage extends StatelessWidget {
       ),
     );
   }
+
+  Future<void> _deleteOwnAttachment(
+    BuildContext viewerContext,
+    BuildContext chatContext,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: viewerContext,
+      builder: (context) => AlertDialog(
+        title: const Text('¿Eliminar archivo?'),
+        content: const Text(
+          'Se eliminará este archivo y su mensaje para ambas personas.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton.icon(
+            onPressed: () => Navigator.pop(context, true),
+            icon: const Icon(Icons.delete_outline_rounded),
+            label: const Text('Eliminar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await repository.deleteOwnMessage(
+        messageId: message['id'].toString(),
+        attachmentPath: message['attachment_path']?.toString(),
+      );
+      if (viewerContext.mounted) Navigator.pop(viewerContext);
+    } catch (_) {
+      if (chatContext.mounted) {
+        ScaffoldMessenger.of(chatContext).showSnackBar(
+          const SnackBar(content: Text('No fue posible eliminar el archivo.')),
+        );
+      }
+    }
+  }
+}
+
+class _ChatWelcomeBanner extends StatelessWidget {
+  const _ChatWelcomeBanner({required this.workshopName, required this.accent});
+
+  final String workshopName;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    margin: const EdgeInsets.only(bottom: 12),
+    padding: const EdgeInsets.all(11),
+    decoration: BoxDecoration(
+      color: accent.withValues(alpha: .12),
+      borderRadius: BorderRadius.circular(12),
+      border: Border.all(color: accent.withValues(alpha: .42)),
+    ),
+    child: Text(
+      '¡Hola! Bienvenido a $workshopName. ¿En qué podemos ayudarte?',
+      textAlign: TextAlign.center,
+      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+    ),
+  );
 }
 
 class _WorkshopClientsPanel extends StatefulWidget {
@@ -5427,23 +5543,46 @@ class _WorkshopCommercePanelState extends State<_WorkshopCommercePanel> {
     ],
   );
 
-  Widget _productCard(CommerceProduct product, double width) => Container(
-    width: width,
-    padding: const EdgeInsets.all(14),
-    decoration: BoxDecoration(
-      color: const Color(0xFF22252A),
-      border: Border.all(
-        color: product.lowStock
-            ? const Color(0xFFFFB020).withValues(alpha: .65)
-            : const Color(0xFF3A3E45),
+  Widget _productCard(CommerceProduct product, double width) {
+    final photos = product.photos;
+    return Container(
+      width: width,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFF22252A),
+        border: Border.all(
+          color: product.lowStock
+              ? const Color(0xFFFFB020).withValues(alpha: .65)
+              : const Color(0xFF3A3E45),
+        ),
+        borderRadius: BorderRadius.circular(16),
       ),
-      borderRadius: BorderRadius.circular(16),
-    ),
-    child: Column(
+      child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
+            if (photos.isNotEmpty) ...[
+              InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: () => showProductGallery(
+                  context,
+                  photos: photos,
+                  accent: widget.brand.accentColor,
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: Image.memory(
+                    photos.first,
+                    width: 54,
+                    height: 54,
+                    fit: BoxFit.cover,
+                    filterQuality: FilterQuality.high,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+            ],
             Expanded(
               child: Text(
                 product.name,
@@ -5529,8 +5668,9 @@ class _WorkshopCommercePanelState extends State<_WorkshopCommercePanel> {
               _store.saveProduct(product.copyWith(active: value)),
         ),
       ],
-    ),
-  );
+      ),
+    );
+  }
 
   Widget _salesDashboard() {
     final now = DateTime.now();
@@ -5800,7 +5940,7 @@ class _WorkshopCommercePanelState extends State<_WorkshopCommercePanel> {
                 style: const TextStyle(fontWeight: FontWeight.w900),
               ),
               Text(
-                '${sale.totalUnits} unidades · ${sale.paymentMethod}',
+                '${sale.totalUnits} unidades · ${sale.paymentMethod} · ${_commerceDate(sale.createdAt)}',
                 style: const TextStyle(color: Color(0xFFBFC2C7), fontSize: 12),
               ),
             ],
@@ -5850,7 +5990,7 @@ class _WorkshopCommercePanelState extends State<_WorkshopCommercePanel> {
                 style: const TextStyle(fontWeight: FontWeight.w800),
               ),
               Text(
-                '${order.clientName} · ${commerceMoney(order.subtotalCents)} · ${commerceStatusLabel(order.status)}',
+                '${order.clientName} · ${_commerceDate(order.createdAt)} · ${commerceMoney(order.subtotalCents)} · ${commerceStatusLabel(order.status)}',
                 style: const TextStyle(color: Color(0xFFBFC2C7), fontSize: 12),
               ),
             ],
@@ -5939,6 +6079,9 @@ class _WorkshopCommercePanelState extends State<_WorkshopCommercePanel> {
       onLayout: (_) async => bytes,
     );
   }
+
+  String _commerceDate(DateTime value) =>
+      '${value.day.toString().padLeft(2, '0')}/${value.month.toString().padLeft(2, '0')}/${value.year} ${value.hour.toString().padLeft(2, '0')}:${value.minute.toString().padLeft(2, '0')}';
 
   Future<void> _deleteProduct(CommerceProduct product) async {
     final confirmed = await showDialog<bool>(

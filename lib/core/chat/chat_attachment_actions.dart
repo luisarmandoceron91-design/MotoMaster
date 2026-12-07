@@ -12,6 +12,7 @@ class ChatAttachmentActions {
     BuildContext context, {
     required String url,
     required String fileName,
+    Future<void> Function(BuildContext viewerContext)? onDelete,
   }) => _openFullScreenImage(
     context,
     image: Image.network(
@@ -24,23 +25,27 @@ class ChatAttachmentActions {
     ),
     onDownload: (viewerContext) =>
         download(viewerContext, url: url, fileName: fileName),
+    onDelete: onDelete,
   );
 
   static Future<void> openImageBytes(
     BuildContext context, {
     required Uint8List bytes,
     required String fileName,
+    Future<void> Function(BuildContext viewerContext)? onDelete,
   }) => _openFullScreenImage(
     context,
     image: Image.memory(bytes, fit: BoxFit.contain),
     onDownload: (viewerContext) =>
         downloadBytes(viewerContext, bytes: bytes, fileName: fileName),
+    onDelete: onDelete,
   );
 
   static Future<void> _openFullScreenImage(
     BuildContext context, {
     required Widget image,
     required Future<void> Function(BuildContext) onDownload,
+    Future<void> Function(BuildContext)? onDelete,
   }) => Navigator.of(context, rootNavigator: true).push(
     MaterialPageRoute<void>(
       fullscreenDialog: true,
@@ -67,10 +72,26 @@ class ChatAttachmentActions {
               Positioned(
                 top: 8,
                 right: 8,
-                child: IconButton.filledTonal(
-                  tooltip: 'Guardar imagen',
-                  onPressed: () => onDownload(viewerContext),
-                  icon: const Icon(Icons.download_rounded),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (onDelete != null) ...[
+                      IconButton.filledTonal(
+                        tooltip: 'Eliminar archivo',
+                        style: IconButton.styleFrom(
+                          foregroundColor: Colors.redAccent,
+                        ),
+                        onPressed: () => onDelete(viewerContext),
+                        icon: const Icon(Icons.delete_outline_rounded),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                    IconButton.filledTonal(
+                      tooltip: 'Guardar imagen',
+                      onPressed: () => onDownload(viewerContext),
+                      icon: const Icon(Icons.download_rounded),
+                    ),
+                  ],
                 ),
               ),
             ],
