@@ -492,7 +492,7 @@ class _PartsPage extends StatefulWidget {
   final String clientId;
   final String clientName;
   final ValueChanged<CommerceProduct> onOpenSupport;
-  final ValueChanged<CommerceProduct> onAddToCart;
+  final Future<int> Function(CommerceProduct) onAddToCart;
 
   @override
   State<_PartsPage> createState() => _PartsPageState();
@@ -1218,17 +1218,86 @@ class _PartsPageState extends State<_PartsPage> {
     ),
   );
 
-  void _addToCart(CommerceProduct product) {
-    widget.onAddToCart(product);
+  Future<void> _addToCart(CommerceProduct product) async {
+    final cartCount = await widget.onAddToCart(product);
+    if (!mounted) return;
+    HapticFeedback.lightImpact();
+    _showCartFlight(product, cartCount);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('${product.name} se agregó al carrito.'),
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 2),
+        content: TweenAnimationBuilder<double>(
+          duration: const Duration(milliseconds: 450),
+          curve: Curves.easeOutBack,
+          tween: Tween(begin: -34, end: 0),
+          builder: (context, offset, child) => Transform.translate(
+            offset: Offset(0, offset),
+            child: child,
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.shopping_cart_rounded),
+              const SizedBox(width: 10),
+              Expanded(child: Text('${product.name} se agregó al carrito.')),
+            ],
+          ),
+        ),
         action: SnackBarAction(
           label: 'VER CARRITO',
           onPressed: () => Navigator.pop(context),
         ),
       ),
     );
+  }
+
+  void _showCartFlight(CommerceProduct product, int cartCount) {
+    final overlay = Overlay.of(context, rootOverlay: true);
+    final size = MediaQuery.sizeOf(context);
+    late OverlayEntry entry;
+    entry = OverlayEntry(
+      builder: (context) => IgnorePointer(
+        child: TweenAnimationBuilder<double>(
+          duration: const Duration(milliseconds: 760),
+          curve: Curves.easeInOutCubic,
+          tween: Tween(begin: 0, end: 1),
+          onEnd: entry.remove,
+          builder: (context, value, _) {
+            final left = (size.width * .5) + ((size.width - 80) - (size.width * .5)) * value;
+            final top = (size.height * .54) + ((size.height - 130) - (size.height * .54)) * value;
+            final scale = 1 - (.56 * value);
+            return Stack(
+              children: [
+                Positioned(
+                  left: left,
+                  top: top,
+                  child: Transform.scale(
+                    scale: scale,
+                    child: _FlyingCartProduct(product: product, accent: widget.accent),
+                  ),
+                ),
+                Positioned(
+                  right: 16,
+                  bottom: 54,
+                  child: Transform.scale(
+                    scale: value < .78 ? 1 : 1 + ((value - .78) * .8),
+                    child: Badge(
+                      label: Text('$cartCount'),
+                      child: CircleAvatar(
+                        radius: 25,
+                        backgroundColor: widget.accent,
+                        child: const Icon(Icons.shopping_cart_rounded, color: Colors.black),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+    overlay.insert(entry);
   }
 
   Future<void> _checkout(CommerceProduct product) async {
@@ -1424,6 +1493,35 @@ class _PartsPageState extends State<_PartsPage> {
   }
 }
 
+class _FlyingCartProduct extends StatelessWidget {
+  const _FlyingCartProduct({required this.product, required this.accent});
+
+  final CommerceProduct product;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 68,
+    height: 68,
+    decoration: BoxDecoration(
+      color: const Color(0xFF252B31),
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: accent, width: 2),
+      boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 12)],
+    ),
+    child: ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: product.photos.isEmpty
+          ? Icon(Icons.inventory_2_rounded, color: accent, size: 30)
+          : Image.memory(
+              product.photos.first,
+              fit: BoxFit.cover,
+              filterQuality: FilterQuality.high,
+            ),
+    ),
+  );
+}
+
 class _ClientPurchasesPage extends StatefulWidget {
   const _ClientPurchasesPage({
     required this.clientId,
@@ -1573,6 +1671,7 @@ class _ClientCartPageState extends State<_ClientCartPage> {
   final _cart = ClientCartStore();
   final _commerce = CommerceStore();
   List<ClientCartItem> _items = const [];
+  Map<String, CommerceProduct> _productsByKey = const {};
   var _loading = true;
   var _checkingOut = false;
 
@@ -1591,8 +1690,21 @@ class _ClientCartPageState extends State<_ClientCartPage> {
 
   Future<void> _load() async {
     final items = await _cart.list(widget.clientId);
+    final workshopIds = items.map((item) => item.workshopId).toSet();
+    final productLists = await Future.wait(
+      workshopIds.map(_commerce.listProducts),
+    );
+    final itemKeys = items.map((item) => item.key).toSet();
+    final productsByKey = <String, CommerceProduct>{};
+    for (final products in productLists) {
+      for (final product in products) {
+        final key = '${product.workshopId}:${product.id}';
+        if (itemKeys.contains(key)) productsByKey[key] = product;
+      }
+    }
     if (mounted) setState(() {
       _items = items;
+      _productsByKey = productsByKey;
       _loading = false;
     });
   }
@@ -1648,24 +1760,34 @@ class _ClientCartPageState extends State<_ClientCartPage> {
   @override
   Widget build(BuildContext context) {
     final total = _items.fold<int>(0, (value, item) => value + item.totalCents);
+    final totalUnits = _items.fold<int>(0, (value, item) => value + item.quantity);
     return _Page(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Carrito', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900)),
-                    SizedBox(height: 4),
-                    Text('Productos guardados de todos los talleres.', style: TextStyle(color: Color(0xFFB7BBC2))),
+                    Text(
+                      'Carrito${totalUnits == 0 ? '' : ' ($totalUnits)'}',
+                      style: const TextStyle(
+                        fontSize: 28,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Productos guardados de todos los talleres.',
+                      style: TextStyle(color: Color(0xFFB7BBC2)),
+                    ),
                   ],
                 ),
               ),
               Badge(
-                label: Text('${_items.length}'),
+                label: Text('$totalUnits'),
                 isLabelVisible: _items.isNotEmpty,
                 child: Icon(Icons.shopping_cart_outlined, color: widget.accent, size: 30),
               ),
@@ -1685,62 +1807,22 @@ class _ClientCartPageState extends State<_ClientCartPage> {
             )
           else ...[
             for (final item in _items)
-              Container(
-                margin: const EdgeInsets.only(bottom: 10),
-                padding: const EdgeInsets.all(13),
-                decoration: BoxDecoration(
-                  color: const Color(0xEE191B1E),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: const Color(0xFF363940)),
+              _CartItemCard(
+                item: item,
+                product: _productsByKey[item.key],
+                accent: widget.accent,
+                onDecrease: () => _cart.setQuantity(
+                  widget.clientId,
+                  item,
+                  item.quantity - 1,
                 ),
-                child: Row(
-                  children: [
-                    CircleAvatar(
-                      backgroundColor: widget.accent.withValues(alpha: .14),
-                      child: Icon(Icons.inventory_2_outlined, color: widget.accent),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(item.productName, style: const TextStyle(fontWeight: FontWeight.w900)),
-                          Text(item.workshopName, style: const TextStyle(color: Color(0xFFB7BBC2), fontSize: 12)),
-                          if (item.brand.isNotEmpty)
-                            Text(item.brand, style: const TextStyle(color: Color(0xFFB7BBC2), fontSize: 12)),
-                          const SizedBox(height: 5),
-                          Text(commerceMoney(item.unitPriceCents), style: TextStyle(color: widget.accent, fontWeight: FontWeight.w900)),
-                        ],
-                      ),
-                    ),
-                    Column(
-                      children: [
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                              tooltip: 'Restar una unidad',
-                              onPressed: () => _cart.setQuantity(widget.clientId, item, item.quantity - 1),
-                              icon: const Icon(Icons.remove_circle_outline_rounded),
-                            ),
-                            Text('${item.quantity}', style: const TextStyle(fontWeight: FontWeight.w900)),
-                            IconButton(
-                              tooltip: 'Sumar una unidad',
-                              onPressed: () => _cart.setQuantity(widget.clientId, item, item.quantity + 1),
-                              icon: const Icon(Icons.add_circle_outline_rounded),
-                            ),
-                          ],
-                        ),
-                        TextButton.icon(
-                          onPressed: () => _cart.remove(widget.clientId, item),
-                          icon: const Icon(Icons.delete_outline_rounded, size: 17),
-                          label: const Text('Quitar'),
-                          style: TextButton.styleFrom(foregroundColor: const Color(0xFFFF727A)),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+                onIncrease: () {
+                  final available = _productsByKey[item.key]?.stock ?? item.quantity;
+                  if (item.quantity < available) {
+                    _cart.setQuantity(widget.clientId, item, item.quantity + 1);
+                  }
+                },
+                onRemove: () => _cart.remove(widget.clientId, item),
               ),
             Container(
               padding: const EdgeInsets.all(16),
@@ -1779,6 +1861,205 @@ class _ClientCartPageState extends State<_ClientCartPage> {
       ),
     );
   }
+}
+
+class _CartItemCard extends StatelessWidget {
+  const _CartItemCard({
+    required this.item,
+    required this.product,
+    required this.accent,
+    required this.onDecrease,
+    required this.onIncrease,
+    required this.onRemove,
+  });
+
+  final ClientCartItem item;
+  final CommerceProduct? product;
+  final Color accent;
+  final VoidCallback onDecrease;
+  final VoidCallback onIncrease;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final photos = product?.photos ?? const [];
+    final stock = product?.stock;
+    final soldOut = product == null || product!.stock <= 0 || !product!.active;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xEE191B1E),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: soldOut ? const Color(0x66FF727A) : const Color(0xFF363940),
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: photos.isEmpty
+                  ? null
+                  : () => showProductGallery(
+                        context,
+                        photos: photos,
+                        accent: accent,
+                      ),
+              child: Ink(
+                width: 94,
+                height: 94,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF252B31),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      if (photos.isNotEmpty)
+                        Image.memory(
+                          photos.first,
+                          fit: BoxFit.cover,
+                          filterQuality: FilterQuality.high,
+                        )
+                      else
+                        Icon(Icons.inventory_2_outlined, color: accent, size: 34),
+                      if (photos.isNotEmpty)
+                        const Positioned(
+                          right: 5,
+                          bottom: 5,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: Color(0xBB101214),
+                              shape: BoxShape.circle,
+                            ),
+                            child: Padding(
+                              padding: EdgeInsets.all(5),
+                              child: Icon(Icons.zoom_in_rounded, size: 16),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        item.productName,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w900),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Eliminar del carrito',
+                      onPressed: onRemove,
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(
+                        Icons.delete_outline_rounded,
+                        color: Color(0xFFFF727A),
+                      ),
+                    ),
+                  ],
+                ),
+                Text(
+                  item.workshopName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: accent, fontSize: 12, fontWeight: FontWeight.w700),
+                ),
+                if (item.brand.isNotEmpty)
+                  Text(
+                    item.brand,
+                    style: const TextStyle(color: Color(0xFFB7BBC2), fontSize: 12),
+                  ),
+                const SizedBox(height: 6),
+                if (soldOut)
+                  const Text(
+                    'No disponible actualmente',
+                    style: TextStyle(color: Color(0xFFFF727A), fontSize: 12, fontWeight: FontWeight.w800),
+                  )
+                else
+                  Text(
+                    '$stock disponible(s)',
+                    style: const TextStyle(color: Color(0xFF80E8AC), fontSize: 12),
+                  ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    _QuantityButton(icon: Icons.remove_rounded, onPressed: onDecrease),
+                    Container(
+                      width: 38,
+                      height: 32,
+                      alignment: Alignment.center,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFF252B31),
+                        borderRadius: BorderRadius.horizontal(),
+                      ),
+                      child: Text('${item.quantity}', style: const TextStyle(fontWeight: FontWeight.w900)),
+                    ),
+                    _QuantityButton(
+                      icon: Icons.add_rounded,
+                      onPressed: soldOut || item.quantity >= (stock ?? 0)
+                          ? null
+                          : onIncrease,
+                    ),
+                    const Spacer(),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          commerceMoney(item.unitPriceCents),
+                          style: TextStyle(color: accent, fontSize: 13, fontWeight: FontWeight.w800),
+                        ),
+                        Text(
+                          'Subtotal ${commerceMoney(item.totalCents)}',
+                          style: const TextStyle(color: Color(0xFFB7BBC2), fontSize: 11),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _QuantityButton extends StatelessWidget {
+  const _QuantityButton({required this.icon, required this.onPressed});
+
+  final IconData icon;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 32,
+    height: 32,
+    child: IconButton.filledTonal(
+      onPressed: onPressed,
+      padding: EdgeInsets.zero,
+      icon: Icon(icon, size: 18),
+    ),
+  );
 }
 
 class _ClientCommerceEmpty extends StatelessWidget {
@@ -3917,6 +4198,7 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
   List<ClientAppointment> _appointments = const [];
   var _tab = 0;
   CommerceProduct? _productQuestion;
+  var _cartItemCount = 0;
   var _loading = true;
   var _refreshing = false;
   var _refreshToken = 0;
@@ -3949,7 +4231,9 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
     super.initState();
     _profile = widget.profile;
     ClientServiceStore.revision.addListener(_reload);
+    ClientCartStore.revision.addListener(_reloadCartItemCount);
     _reload();
+    _reloadCartItemCount();
     _checkWorkshopAvailability();
     _listenForWorkshopAvailability();
     _availabilityTimer = Timer.periodic(
@@ -3961,6 +4245,7 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
   @override
   void dispose() {
     ClientServiceStore.revision.removeListener(_reload);
+    ClientCartStore.revision.removeListener(_reloadCartItemCount);
     _availabilityTimer?.cancel();
     if (_availabilityChannel != null) {
       ApiClient().client.removeChannel(_availabilityChannel!);
@@ -4055,12 +4340,22 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
     }
   }
 
-  Future<void> _addToCart(CommerceProduct product) async {
+  Future<void> _reloadCartItemCount() async {
+    final items = await _cart.list(_clientId);
+    if (!mounted) return;
+    setState(() {
+      _cartItemCount = items.fold<int>(0, (total, item) => total + item.quantity);
+    });
+  }
+
+  Future<int> _addToCart(CommerceProduct product) async {
     await _cart.add(
       clientId: _clientId,
       product: product,
       workshopName: widget.workshop.name,
     );
+    final items = await _cart.list(_clientId);
+    return items.fold<int>(0, (total, item) => total + item.quantity);
   }
 
   Future<void> _showPartsCatalog() async {
@@ -4320,28 +4615,36 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
             selectedIndex: _tab,
             backgroundColor: const Color(0xFF17191C),
             onDestinationSelected: (value) => setState(() => _tab = value),
-            destinations: const [
-              NavigationDestination(
+            destinations: [
+              const NavigationDestination(
                 icon: Icon(Icons.home_outlined),
                 selectedIcon: Icon(Icons.home_rounded),
                 label: 'Inicio',
               ),
-              NavigationDestination(
+              const NavigationDestination(
                 icon: Icon(Icons.receipt_long_outlined),
                 selectedIcon: Icon(Icons.receipt_long_rounded),
                 label: 'Mis compras',
               ),
-              NavigationDestination(
+              const NavigationDestination(
                 icon: Icon(Icons.two_wheeler_outlined),
                 selectedIcon: Icon(Icons.two_wheeler_rounded),
                 label: 'Mi moto',
               ),
               NavigationDestination(
-                icon: Icon(Icons.shopping_cart_outlined),
-                selectedIcon: Icon(Icons.shopping_cart_rounded),
+                icon: Badge(
+                  isLabelVisible: _cartItemCount > 0,
+                  label: Text(_cartItemCount > 99 ? '99+' : '$_cartItemCount'),
+                  child: const Icon(Icons.shopping_cart_outlined),
+                ),
+                selectedIcon: Badge(
+                  isLabelVisible: _cartItemCount > 0,
+                  label: Text(_cartItemCount > 99 ? '99+' : '$_cartItemCount'),
+                  child: const Icon(Icons.shopping_cart_rounded),
+                ),
                 label: 'Carrito',
               ),
-              NavigationDestination(
+              const NavigationDestination(
                 icon: Icon(Icons.chat_bubble_outline_rounded),
                 selectedIcon: Icon(Icons.chat_bubble_rounded),
                 label: 'Soporte',
