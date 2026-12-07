@@ -22,6 +22,7 @@ import '../../core/client/client_service_store.dart';
 import '../../core/client/service_report_pdf_service.dart';
 import '../../core/client/local_client_profile_store.dart';
 import '../../core/commerce/commerce_models.dart';
+import '../../core/commerce/client_cart_store.dart';
 import '../../core/commerce/product_gallery.dart';
 import '../../core/commerce/commerce_receipt_service.dart';
 import '../../core/commerce/commerce_store.dart';
@@ -377,16 +378,16 @@ class _ClientSettingsScreenState extends State<_ClientSettingsScreen> {
             label: 'Inicio',
           ),
           NavigationDestination(
-            icon: Icon(Icons.calendar_month_outlined),
-            label: 'Citas',
+            icon: Icon(Icons.receipt_long_outlined),
+            label: 'Mis compras',
           ),
           NavigationDestination(
             icon: Icon(Icons.two_wheeler_outlined),
             label: 'Mi moto',
           ),
           NavigationDestination(
-            icon: Icon(Icons.inventory_2_outlined),
-            label: 'Repuestos',
+            icon: Icon(Icons.shopping_cart_outlined),
+            label: 'Carrito',
           ),
           NavigationDestination(
             icon: Icon(Icons.chat_bubble_outline_rounded),
@@ -484,12 +485,14 @@ class _PartsPage extends StatefulWidget {
     required this.clientId,
     required this.clientName,
     required this.onOpenSupport,
+    required this.onAddToCart,
   });
   final Color accent;
   final Workshop workshop;
   final String clientId;
   final String clientName;
   final ValueChanged<CommerceProduct> onOpenSupport;
+  final ValueChanged<CommerceProduct> onAddToCart;
 
   @override
   State<_PartsPage> createState() => _PartsPageState();
@@ -919,13 +922,13 @@ class _PartsPageState extends State<_PartsPage> {
                                     width: double.infinity,
                                     child: FilledButton(
                                       onPressed: part.available
-                                          ? () => _checkout(part)
+                                          ? () => _addToCart(part)
                                           : null,
                                       style: FilledButton.styleFrom(
                                         backgroundColor: widget.accent,
                                         foregroundColor: Colors.black,
                                       ),
-                                      child: const Text('Comprar'),
+                                      child: const Text('Agregar al carrito'),
                                     ),
                                   ),
                                 ],
@@ -1057,15 +1060,15 @@ class _PartsPageState extends State<_PartsPage> {
                       onPressed: product.available
                           ? () {
                               Navigator.pop(sheetContext);
-                              _checkout(product);
+                              _addToCart(product);
                             }
                           : null,
                       style: FilledButton.styleFrom(
                         backgroundColor: widget.accent,
                         foregroundColor: Colors.black,
                       ),
-                      icon: const Icon(Icons.shopping_cart_checkout_rounded),
-                      label: const Text('Elegir cantidad y comprar'),
+                      icon: const Icon(Icons.add_shopping_cart_rounded),
+                      label: const Text('Agregar al carrito'),
                     ),
                   ],
                 ),
@@ -1214,6 +1217,19 @@ class _PartsPageState extends State<_PartsPage> {
       ],
     ),
   );
+
+  void _addToCart(CommerceProduct product) {
+    widget.onAddToCart(product);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('${product.name} se agregó al carrito.'),
+        action: SnackBarAction(
+          label: 'VER CARRITO',
+          onPressed: () => Navigator.pop(context),
+        ),
+      ),
+    );
+  }
 
   Future<void> _checkout(CommerceProduct product) async {
     var quantity = 1;
@@ -1406,6 +1422,410 @@ class _PartsPageState extends State<_PartsPage> {
       filename: '${order.receiptNumber}.pdf',
     );
   }
+}
+
+class _ClientPurchasesPage extends StatefulWidget {
+  const _ClientPurchasesPage({
+    required this.clientId,
+    required this.accent,
+  });
+
+  final String clientId;
+  final Color accent;
+
+  @override
+  State<_ClientPurchasesPage> createState() => _ClientPurchasesPageState();
+}
+
+class _ClientPurchasesPageState extends State<_ClientPurchasesPage> {
+  final _commerce = CommerceStore();
+  List<CommerceOrder> _orders = const [];
+  Map<String, String> _workshopNames = const {};
+  var _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    CommerceStore.revision.addListener(_load);
+    _load();
+  }
+
+  @override
+  void dispose() {
+    CommerceStore.revision.removeListener(_load);
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final results = await Future.wait([
+      _commerce.listOrders(clientId: widget.clientId),
+      WorkshopRepository().listActive(),
+    ]);
+    if (!mounted) return;
+    final workshops = results[1] as List<Workshop>;
+    setState(() {
+      _orders = results[0] as List<CommerceOrder>;
+      _workshopNames = {for (final workshop in workshops) workshop.id: workshop.name};
+      _loading = false;
+    });
+  }
+
+  String _workshopName(CommerceOrder order) {
+    final fromDirectory = _workshopNames[order.workshopId];
+    if (fromDirectory != null && fromDirectory.isNotEmpty) return fromDirectory;
+    return order.workshopName.trim().isEmpty || order.workshopName == 'Taller'
+        ? 'Taller'
+        : order.workshopName;
+  }
+
+  String _date(DateTime value) =>
+      '${value.day.toString().padLeft(2, '0')}/${value.month.toString().padLeft(2, '0')}/${value.year}';
+
+  @override
+  Widget build(BuildContext context) => _Page(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Mis compras',
+          style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900),
+        ),
+        const SizedBox(height: 4),
+        const Text(
+          'Todas tus compras, sin importar el taller donde las realizaste.',
+          style: TextStyle(color: Color(0xFFB7BBC2)),
+        ),
+        const SizedBox(height: 18),
+        if (_loading)
+          Center(child: CircularProgressIndicator(color: widget.accent))
+        else if (_orders.isEmpty)
+          _ClientCommerceEmpty(
+            icon: Icons.receipt_long_outlined,
+            title: 'Aún no tienes compras',
+            text: 'Las compras realizadas en cualquier taller aparecerán aquí.',
+            accent: widget.accent,
+          )
+        else
+          for (final order in _orders)
+            Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xEE191B1E),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFF363940)),
+              ),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    backgroundColor: widget.accent.withValues(alpha: .14),
+                    child: Icon(Icons.shopping_bag_outlined, color: widget.accent),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(order.productName, style: const TextStyle(fontWeight: FontWeight.w900)),
+                        const SizedBox(height: 3),
+                        Text(
+                          '${_workshopName(order)} · ${_date(order.createdAt)}',
+                          style: const TextStyle(color: Color(0xFFB7BBC2), fontSize: 12),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          '${order.quantity} unidad(es) · ${commerceStatusLabel(order.status)}',
+                          style: const TextStyle(color: Color(0xFFB7BBC2), fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Text(
+                    commerceMoney(order.subtotalCents),
+                    style: TextStyle(color: widget.accent, fontWeight: FontWeight.w900),
+                  ),
+                ],
+              ),
+            ),
+      ],
+    ),
+  );
+}
+
+class _ClientCartPage extends StatefulWidget {
+  const _ClientCartPage({
+    required this.clientId,
+    required this.clientName,
+    required this.accent,
+    required this.onExploreProducts,
+  });
+
+  final String clientId;
+  final String clientName;
+  final Color accent;
+  final VoidCallback onExploreProducts;
+
+  @override
+  State<_ClientCartPage> createState() => _ClientCartPageState();
+}
+
+class _ClientCartPageState extends State<_ClientCartPage> {
+  final _cart = ClientCartStore();
+  final _commerce = CommerceStore();
+  List<ClientCartItem> _items = const [];
+  var _loading = true;
+  var _checkingOut = false;
+
+  @override
+  void initState() {
+    super.initState();
+    ClientCartStore.revision.addListener(_load);
+    _load();
+  }
+
+  @override
+  void dispose() {
+    ClientCartStore.revision.removeListener(_load);
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final items = await _cart.list(widget.clientId);
+    if (mounted) setState(() {
+      _items = items;
+      _loading = false;
+    });
+  }
+
+  Future<void> _checkout() async {
+    if (_items.isEmpty || _checkingOut) return;
+    setState(() => _checkingOut = true);
+    var completed = 0;
+    final unavailable = <String>[];
+    try {
+      for (final item in List<ClientCartItem>.from(_items)) {
+        final products = await _commerce.listProducts(item.workshopId);
+        CommerceProduct? product;
+        for (final candidate in products) {
+          if (candidate.id == item.productId) {
+            product = candidate;
+            break;
+          }
+        }
+        if (product == null || !product.available) {
+          unavailable.add(item.productName);
+          continue;
+        }
+        final quantity = item.quantity.clamp(1, product.stock).toInt();
+        await _commerce.createSandboxPurchase(
+          product: product,
+          workshopName: item.workshopName,
+          clientId: widget.clientId,
+          clientName: widget.clientName,
+          quantity: quantity,
+          paymentMethod: 'Mercado Pago',
+        );
+        await _cart.remove(widget.clientId, item);
+        completed++;
+      }
+      await _load();
+      if (!mounted) return;
+      final details = unavailable.isEmpty
+          ? '$completed compra(s) registrada(s) correctamente.'
+          : '$completed compra(s) registrada(s). Revisa disponibilidad de: ${unavailable.join(', ')}.';
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(details)));
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('No fue posible completar el carrito: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _checkingOut = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final total = _items.fold<int>(0, (value, item) => value + item.totalCents);
+    return _Page(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Carrito', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900)),
+                    SizedBox(height: 4),
+                    Text('Productos guardados de todos los talleres.', style: TextStyle(color: Color(0xFFB7BBC2))),
+                  ],
+                ),
+              ),
+              Badge(
+                label: Text('${_items.length}'),
+                isLabelVisible: _items.isNotEmpty,
+                child: Icon(Icons.shopping_cart_outlined, color: widget.accent, size: 30),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          if (_loading)
+            Center(child: CircularProgressIndicator(color: widget.accent))
+          else if (_items.isEmpty)
+            _ClientCommerceEmpty(
+              icon: Icons.shopping_cart_outlined,
+              title: 'Tu carrito está vacío',
+              text: 'Agrega repuestos desde el catálogo de cualquier taller.',
+              accent: widget.accent,
+              actionLabel: 'Explorar repuestos',
+              onAction: widget.onExploreProducts,
+            )
+          else ...[
+            for (final item in _items)
+              Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.all(13),
+                decoration: BoxDecoration(
+                  color: const Color(0xEE191B1E),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: const Color(0xFF363940)),
+                ),
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      backgroundColor: widget.accent.withValues(alpha: .14),
+                      child: Icon(Icons.inventory_2_outlined, color: widget.accent),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(item.productName, style: const TextStyle(fontWeight: FontWeight.w900)),
+                          Text(item.workshopName, style: const TextStyle(color: Color(0xFFB7BBC2), fontSize: 12)),
+                          if (item.brand.isNotEmpty)
+                            Text(item.brand, style: const TextStyle(color: Color(0xFFB7BBC2), fontSize: 12)),
+                          const SizedBox(height: 5),
+                          Text(commerceMoney(item.unitPriceCents), style: TextStyle(color: widget.accent, fontWeight: FontWeight.w900)),
+                        ],
+                      ),
+                    ),
+                    Column(
+                      children: [
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              tooltip: 'Restar una unidad',
+                              onPressed: () => _cart.setQuantity(widget.clientId, item, item.quantity - 1),
+                              icon: const Icon(Icons.remove_circle_outline_rounded),
+                            ),
+                            Text('${item.quantity}', style: const TextStyle(fontWeight: FontWeight.w900)),
+                            IconButton(
+                              tooltip: 'Sumar una unidad',
+                              onPressed: () => _cart.setQuantity(widget.clientId, item, item.quantity + 1),
+                              icon: const Icon(Icons.add_circle_outline_rounded),
+                            ),
+                          ],
+                        ),
+                        TextButton.icon(
+                          onPressed: () => _cart.remove(widget.clientId, item),
+                          icon: const Icon(Icons.delete_outline_rounded, size: 17),
+                          label: const Text('Quitar'),
+                          style: TextButton.styleFrom(foregroundColor: const Color(0xFFFF727A)),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: widget.accent.withValues(alpha: .12),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: widget.accent.withValues(alpha: .4)),
+              ),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      const Expanded(child: Text('Total del carrito', style: TextStyle(fontWeight: FontWeight.w900))),
+                      Text(commerceMoney(total), style: TextStyle(color: widget.accent, fontSize: 22, fontWeight: FontWeight.w900)),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  const Text('Cada taller recibirá su pedido por separado para controlar inventario y entrega.', style: TextStyle(color: Color(0xFFB7BBC2), fontSize: 12)),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: _checkingOut ? null : _checkout,
+                      icon: _checkingOut
+                          ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black))
+                          : const Icon(Icons.lock_outline_rounded),
+                      label: Text(_checkingOut ? 'Procesando compras...' : 'Comprar desde el carrito'),
+                      style: FilledButton.styleFrom(backgroundColor: widget.accent, foregroundColor: Colors.black),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ClientCommerceEmpty extends StatelessWidget {
+  const _ClientCommerceEmpty({
+    required this.icon,
+    required this.title,
+    required this.text,
+    required this.accent,
+    this.actionLabel,
+    this.onAction,
+  });
+
+  final IconData icon;
+  final String title;
+  final String text;
+  final Color accent;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.all(28),
+    decoration: BoxDecoration(
+      color: const Color(0xEE191B1E),
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: const Color(0xFF363940)),
+    ),
+    child: Column(
+      children: [
+        Icon(icon, color: accent, size: 46),
+        const SizedBox(height: 14),
+        Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 6),
+        Text(text, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFFB7BBC2))),
+        if (actionLabel != null && onAction != null) ...[
+          const SizedBox(height: 16),
+          FilledButton.icon(
+            onPressed: onAction,
+            icon: const Icon(Icons.storefront_outlined),
+            label: Text(actionLabel!),
+            style: FilledButton.styleFrom(backgroundColor: accent, foregroundColor: Colors.black),
+          ),
+        ],
+      ],
+    ),
+  );
 }
 
 class _SupportPage extends StatefulWidget {
@@ -3491,6 +3911,7 @@ String _formatTime12h(String value) {
 class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
   final _store = ClientServiceStore();
   final _feedback = WorkshopFeedbackStore();
+  final _cart = ClientCartStore();
   late ClientProfile _profile;
   List<ClientMotorcycle> _motorcycles = const [];
   List<ClientAppointment> _appointments = const [];
@@ -3632,6 +4053,55 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
     } finally {
       if (mounted) setState(() => _refreshing = false);
     }
+  }
+
+  Future<void> _addToCart(CommerceProduct product) async {
+    await _cart.add(
+      clientId: _clientId,
+      product: product,
+      workshopName: widget.workshop.name,
+    );
+  }
+
+  Future<void> _showPartsCatalog() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (catalogContext) => Scaffold(
+          backgroundColor: const Color(0xFF090C0F),
+          appBar: AppBar(
+            backgroundColor: const Color(0xFF151A1F),
+            title: const Text('Catálogo de repuestos'),
+          ),
+          body: Stack(
+            fit: StackFit.expand,
+            children: [
+              Opacity(
+                opacity: .45,
+                child: Image.asset(
+                  'assets/images/workshop_login_background_v1.png',
+                  fit: BoxFit.cover,
+                ),
+              ),
+              const ColoredBox(color: Color(0xA808090A)),
+              _PartsPage(
+                accent: widget.brand.accentColor,
+                workshop: widget.workshop,
+                clientId: _clientId,
+                clientName: _profile.fullName,
+                onAddToCart: _addToCart,
+                onOpenSupport: (product) {
+                  Navigator.pop(catalogContext);
+                  setState(() {
+                    _productQuestion = product;
+                    _tab = 4;
+                  });
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -3801,17 +4271,16 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
                   index: _tab,
                   children: [
                     _home(),
-                    _appointmentsPage(),
-                    _motorcyclesPage(),
-                    _PartsPage(
+                    _ClientPurchasesPage(
+                      clientId: _clientId,
                       accent: accent,
-                      workshop: widget.workshop,
+                    ),
+                    _motorcyclesPage(),
+                    _ClientCartPage(
+                      accent: accent,
                       clientId: _clientId,
                       clientName: _profile.fullName,
-                      onOpenSupport: (product) => setState(() {
-                        _productQuestion = product;
-                        _tab = 4;
-                      }),
+                      onExploreProducts: _showPartsCatalog,
                     ),
                     _SupportPage(
                       workshop: widget.workshop,
@@ -3858,9 +4327,9 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
                 label: 'Inicio',
               ),
               NavigationDestination(
-                icon: Icon(Icons.calendar_month_outlined),
-                selectedIcon: Icon(Icons.calendar_month_rounded),
-                label: 'Citas',
+                icon: Icon(Icons.receipt_long_outlined),
+                selectedIcon: Icon(Icons.receipt_long_rounded),
+                label: 'Mis compras',
               ),
               NavigationDestination(
                 icon: Icon(Icons.two_wheeler_outlined),
@@ -3868,9 +4337,9 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
                 label: 'Mi moto',
               ),
               NavigationDestination(
-                icon: Icon(Icons.inventory_2_outlined),
-                selectedIcon: Icon(Icons.inventory_2_rounded),
-                label: 'Repuestos',
+                icon: Icon(Icons.shopping_cart_outlined),
+                selectedIcon: Icon(Icons.shopping_cart_rounded),
+                label: 'Carrito',
               ),
               NavigationDestination(
                 icon: Icon(Icons.chat_bubble_outline_rounded),
@@ -4084,7 +4553,7 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
                   title: 'Agendar cita',
                   subtitle: 'Reserva tu servicio',
                   accent: widget.brand.accentColor,
-                  onTap: () => setState(() => _tab = 1),
+                  onTap: _showBooking,
                 ),
                 _ActionTile(
                   width: width,
@@ -4097,10 +4566,10 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
                 _ActionTile(
                   width: width,
                   icon: Icons.inventory_2_outlined,
-                  title: 'Repuestos',
-                  subtitle: 'Catálogo disponible',
+                  title: 'Explorar repuestos',
+                  subtitle: 'Catálogo de este taller',
                   accent: widget.brand.accentColor,
-                  onTap: () => setState(() => _tab = 3),
+                  onTap: _showPartsCatalog,
                 ),
                 _ActionTile(
                   width: width,
