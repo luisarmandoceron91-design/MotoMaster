@@ -1001,6 +1001,53 @@ class _WorkshopNavigation extends StatelessWidget {
     child: Column(
       children: [
         Padding(
+          padding: const EdgeInsets.fromLTRB(16, 17, 16, 8),
+          child: Row(
+            children: [
+              SizedBox.square(
+                dimension: 43,
+                child: brand.hasCustomLogo
+                    ? ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: Image.memory(
+                          brand.customLogoBytes!,
+                          fit: BoxFit.cover,
+                        ),
+                      )
+                    : DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: brand.accentColor.withValues(alpha: .16),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Icon(brand.logoIcon, color: brand.accentColor),
+                      ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      brand.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    const Text(
+                      'Taller de motocicletas',
+                      style: TextStyle(color: Color(0xFFAEB3BA), fontSize: 11),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        Divider(height: 1, color: Colors.white.withValues(alpha: .08)),
+        Padding(
           padding: const EdgeInsets.fromLTRB(18, 18, 18, 10),
           child: Row(
             children: [
@@ -1748,6 +1795,7 @@ class _WorkshopAgendaPanelState extends State<_WorkshopAgendaPanel> {
   Map<String, ClientMotorcycle> _motorcyclesById = const {};
   String _filter = 'Todas';
   String? _selectedId;
+  Timer? _refreshTimer;
 
   @override
   void initState() {
@@ -1755,11 +1803,18 @@ class _WorkshopAgendaPanelState extends State<_WorkshopAgendaPanel> {
     ClientServiceStore.revision.addListener(_load);
     _search.addListener(() => setState(() {}));
     _load();
+    // Mantiene la agenda sincronizada aunque la cita haya sido creada desde
+    // otro celular. Las finalizadas no vuelven a la agenda operativa.
+    _refreshTimer = Timer.periodic(
+      const Duration(seconds: 12),
+      (_) => _load(),
+    );
   }
 
   @override
   void dispose() {
     ClientServiceStore.revision.removeListener(_load);
+    _refreshTimer?.cancel();
     _search.dispose();
     super.dispose();
   }
@@ -1841,6 +1896,8 @@ class _WorkshopAgendaPanelState extends State<_WorkshopAgendaPanel> {
                 children: [
                   Text('Agenda / Citas', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900)),
                   Text('Gestiona solicitudes y consulta el detalle de cada moto.', style: TextStyle(color: Color(0xFFADB2B9))),
+                  SizedBox(height: 2),
+                  Text('Actualización automática · las citas atendidas pasan al historial', style: TextStyle(color: Color(0xFF7F8994), fontSize: 11)),
                 ],
               ),
             ),
