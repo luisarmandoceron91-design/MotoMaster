@@ -1889,7 +1889,31 @@ class _WorkshopAgendaPanelState extends State<_WorkshopAgendaPanel> {
         const SizedBox(height: 12),
         TextField(
           controller: _search,
-          decoration: const InputDecoration(prefixIcon: Icon(Icons.search_rounded), hintText: 'Buscar cliente, moto o teléfono...'),
+          decoration: InputDecoration(
+            hintText: 'Buscar cliente, moto o teléfono...',
+            prefixIcon: const Icon(Icons.search_rounded),
+            suffixIcon: _search.text.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: 'Limpiar búsqueda',
+                    onPressed: _search.clear,
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+            filled: true,
+            fillColor: const Color(0xFF23262B),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: BorderSide.none,
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: const BorderSide(color: Color(0xFF3A4048)),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: BorderSide(color: widget.brand.accentColor, width: 1.5),
+            ),
+          ),
         ),
         const SizedBox(height: 10),
         DropdownButtonFormField<String>(
