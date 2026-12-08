@@ -525,6 +525,11 @@ class _DashboardScaffoldState extends State<_DashboardScaffold> {
   static const _sections = [
     (Icons.dashboard_rounded, 'Resumen', 'Vista general del taller'),
     (Icons.calendar_month_rounded, 'Agenda', 'Citas y estado de servicios'),
+    (
+      Icons.build_circle_rounded,
+      'Servicio técnico',
+      'Seguimiento de motos dentro del taller',
+    ),
     (Icons.forum_rounded, 'Chat', 'Conversaciones con clientes'),
     (Icons.groups_2_rounded, 'Clientes', 'Directorio e historial'),
     (Icons.engineering_rounded, 'Mecánicos', 'Equipo y disponibilidad'),
@@ -758,7 +763,7 @@ class _DashboardScaffoldState extends State<_DashboardScaffold> {
                   final type = notification['type']?.toString() ?? '';
                   setState(() {
                     if (type == 'chat_message') {
-                      _selected = 2;
+                      _selected = 3;
                       _pendingChatConversationId = notification['reference_id']
                           ?.toString();
                     } else if (type.contains('appointment') ||
@@ -766,10 +771,10 @@ class _DashboardScaffoldState extends State<_DashboardScaffold> {
                       _selected = 1;
                     } else if (type.contains('rating') ||
                         type.contains('calificacion')) {
-                      _selected = 8;
+                      _selected = 9;
                     } else if (type.contains('sale') ||
                         type.contains('product')) {
-                      _selected = 6;
+                      _selected = 7;
                     }
                   });
                 },
@@ -919,27 +924,28 @@ class _DashboardScaffoldState extends State<_DashboardScaffold> {
         onOpenSection: (index) => setState(() => _selected = index),
         onPersonalization: _openPersonalization,
       ),
-      1 => _WorkshopServicePanel(workshopId: widget.workshopId, brand: brand),
-      2 => _WorkshopChatPanel(
+      1 => _WorkshopAgendaPanel(workshopId: widget.workshopId, brand: brand),
+      2 => _WorkshopServicePanel(workshopId: widget.workshopId, brand: brand),
+      3 => _WorkshopChatPanel(
         workshopId: widget.workshopId,
         brand: brand,
         initialConversationId: _pendingChatConversationId,
         onInitialConversationOpened: () =>
             setState(() => _pendingChatConversationId = null),
       ),
-      3 => _WorkshopClientsPanel(workshopId: widget.workshopId, brand: brand),
-      4 => _WorkshopMechanicsPanel(workshopId: widget.workshopId, brand: brand),
-      5 => _WorkshopCommercePanel(
+      4 => _WorkshopClientsPanel(workshopId: widget.workshopId, brand: brand),
+      5 => _WorkshopMechanicsPanel(workshopId: widget.workshopId, brand: brand),
+      6 => _WorkshopCommercePanel(
         workshopId: widget.workshopId,
         brand: brand,
         catalogOnly: true,
       ),
-      6 => _WorkshopCommercePanel(
+      7 => _WorkshopCommercePanel(
         workshopId: widget.workshopId,
         brand: brand,
         salesOnly: true,
       ),
-      7 => _WorkshopCommercePanel(workshopId: widget.workshopId, brand: brand),
+      8 => _WorkshopCommercePanel(workshopId: widget.workshopId, brand: brand),
       _ => _WorkshopFeedbackPanel(workshopId: widget.workshopId, brand: brand),
     };
     final padding = _preferences.compactMode ? 14.0 : 24.0;
@@ -1295,7 +1301,7 @@ class _WorkshopOverviewState extends State<_WorkshopOverview> {
                   value: commerceMoney(data.salesCents),
                   detail: '${data.pendingOrders} pedidos por atender',
                   color: const Color(0xFF20C77A),
-                  onTap: () => widget.onOpenSection(6),
+                  onTap: () => widget.onOpenSection(7),
                 ),
                 _OverviewMetric(
                   icon: Icons.groups_2_rounded,
@@ -1303,7 +1309,7 @@ class _WorkshopOverviewState extends State<_WorkshopOverview> {
                   value: '${data.clients}',
                   detail: 'Con historial en este taller',
                   color: const Color(0xFF4AA8FF),
-                  onTap: () => widget.onOpenSection(3),
+                  onTap: () => widget.onOpenSection(4),
                 ),
                 _OverviewMetric(
                   icon: Icons.star_rounded,
@@ -1313,7 +1319,7 @@ class _WorkshopOverviewState extends State<_WorkshopOverview> {
                       : data.rating.toStringAsFixed(1),
                   detail: '${data.ratingCount} opiniones recibidas',
                   color: const Color(0xFFFFB020),
-                  onTap: () => widget.onOpenSection(8),
+                  onTap: () => widget.onOpenSection(9),
                 ),
               ];
               return GridView.count(
@@ -1497,28 +1503,28 @@ class _OperationsSummary extends StatelessWidget {
           title: 'Mecánicos disponibles',
           value: '${data.availableMechanics} de ${data.mechanics}',
           color: const Color(0xFF4AA8FF),
-          onTap: () => onOpenSection(4),
+          onTap: () => onOpenSection(5),
         ),
         _OperationRow(
           icon: Icons.inventory_2_outlined,
           title: 'Repuestos publicados',
           value: '${data.products}',
           color: brand.accentColor,
-          onTap: () => onOpenSection(5),
+          onTap: () => onOpenSection(6),
         ),
         _OperationRow(
           icon: Icons.warning_amber_rounded,
           title: 'Productos con bajo stock',
           value: '${data.lowStock}',
           color: const Color(0xFFFFB020),
-          onTap: () => onOpenSection(7),
+          onTap: () => onOpenSection(8),
         ),
         _OperationRow(
           icon: Icons.forum_outlined,
           title: 'Chat conectado',
           value: 'Disponible',
           color: const Color(0xFF20C77A),
-          onTap: () => onOpenSection(2),
+          onTap: () => onOpenSection(3),
         ),
       ],
     ),
@@ -1557,13 +1563,13 @@ class _QuickActions extends StatelessWidget {
           icon: Icons.add_box_outlined,
           label: 'Publicar repuesto',
           color: const Color(0xFF20C77A),
-          onTap: () => onOpenSection(5),
+          onTap: () => onOpenSection(6),
         ),
         _QuickActionButton(
           icon: Icons.person_add_alt_1_rounded,
           label: 'Agregar mecánico',
           color: const Color(0xFF4AA8FF),
-          onTap: () => onOpenSection(4),
+          onTap: () => onOpenSection(5),
         ),
         _QuickActionButton(
           icon: Icons.palette_outlined,
@@ -1714,6 +1720,282 @@ class _WorkshopOverviewData {
   final double rating;
   final int ratingCount;
 }
+
+class _WorkshopAgendaPanel extends StatefulWidget {
+  const _WorkshopAgendaPanel({required this.workshopId, required this.brand});
+
+  final String workshopId;
+  final WorkshopBrand brand;
+
+  @override
+  State<_WorkshopAgendaPanel> createState() => _WorkshopAgendaPanelState();
+}
+
+class _WorkshopAgendaPanelState extends State<_WorkshopAgendaPanel> {
+  final _store = ClientServiceStore();
+  final _search = TextEditingController();
+  List<ClientAppointment> _items = const [];
+  String _filter = 'Todas';
+  String? _selectedId;
+
+  @override
+  void initState() {
+    super.initState();
+    ClientServiceStore.revision.addListener(_load);
+    _search.addListener(() => setState(() {}));
+    _load();
+  }
+
+  @override
+  void dispose() {
+    ClientServiceStore.revision.removeListener(_load);
+    _search.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final all = await _store.listWorkshopAppointments(widget.workshopId);
+    if (!mounted) return;
+    final items = all.where((item) => item.isOpen).toList()
+      ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
+    setState(() {
+      _items = items;
+      _selectedId ??= items.isEmpty ? null : items.first.id;
+      if (!items.any((item) => item.id == _selectedId)) {
+        _selectedId = items.isEmpty ? null : items.first.id;
+      }
+    });
+  }
+
+  List<ClientAppointment> get _visible {
+    final query = _search.text.trim().toLowerCase();
+    return _items.where((item) {
+      final matchFilter = switch (_filter) {
+        'Solicitadas' => item.status == 'Solicitada',
+        'Aceptadas' => item.serviceStage == 'Cita aceptada',
+        'En proceso' => item.status == 'En proceso',
+        _ => true,
+      };
+      final source = '${item.clientName} ${item.motorcycleName} ${item.serviceType} ${item.clientPhone}'.toLowerCase();
+      return matchFilter && (query.isEmpty || source.contains(query));
+    }).toList();
+  }
+
+  ClientAppointment? get _selected {
+    for (final item in _items) {
+      if (item.id == _selectedId) return item;
+    }
+    return _items.isEmpty ? null : _items.first;
+  }
+
+  Future<void> _accept(ClientAppointment item) async {
+    await _store.decideAppointment(item, accept: true);
+    await _load();
+  }
+
+  int _count(String kind) => switch (kind) {
+    'Solicitadas' => _items.where((item) => item.status == 'Solicitada').length,
+    'Aceptadas' => _items.where((item) => item.serviceStage == 'Cita aceptada').length,
+    'En proceso' => _items.where((item) => item.status == 'En proceso').length,
+    _ => _items.where((item) => item.serviceStage == 'Moto recibida').length,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final selected = _selected;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(Icons.calendar_month_rounded, color: widget.brand.accentColor),
+            const SizedBox(width: 10),
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Agenda / Citas', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900)),
+                  Text('Gestiona solicitudes y consulta el detalle de cada moto.', style: TextStyle(color: Color(0xFFADB2B9))),
+                ],
+              ),
+            ),
+            IconButton(onPressed: _load, tooltip: 'Actualizar agenda', icon: const Icon(Icons.refresh_rounded)),
+          ],
+        ),
+        const SizedBox(height: 18),
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            _AgendaMetric(icon: Icons.pending_actions_rounded, color: const Color(0xFF9A55FF), value: _count('Solicitadas'), label: 'Solicitadas'),
+            _AgendaMetric(icon: Icons.check_circle_rounded, color: const Color(0xFF20C77A), value: _count('Aceptadas'), label: 'Aceptadas'),
+            _AgendaMetric(icon: Icons.build_rounded, color: const Color(0xFFFFA726), value: _count('En proceso'), label: 'En proceso'),
+            _AgendaMetric(icon: Icons.garage_rounded, color: const Color(0xFF25B9E8), value: _count('En taller'), label: 'En taller'),
+          ],
+        ),
+        const SizedBox(height: 18),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final list = _agendaList();
+            final detail = _agendaDetail(selected);
+            if (constraints.maxWidth < 880) {
+              return Column(children: [list, const SizedBox(height: 14), detail]);
+            }
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [Expanded(flex: 6, child: list), const SizedBox(width: 14), Expanded(flex: 5, child: detail)],
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _agendaList() => Container(
+    padding: const EdgeInsets.all(15),
+    decoration: _agendaDecoration(),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Solicitudes de citas', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 3),
+        const Text('Toca una cita para revisar sus datos.', style: TextStyle(color: Color(0xFFADB2B9), fontSize: 12)),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _search,
+          decoration: const InputDecoration(prefixIcon: Icon(Icons.search_rounded), hintText: 'Buscar cliente, moto o teléfono...'),
+        ),
+        const SizedBox(height: 10),
+        DropdownButtonFormField<String>(
+          value: _filter,
+          decoration: const InputDecoration(prefixIcon: Icon(Icons.filter_alt_outlined), labelText: 'Filtrar citas'),
+          items: const ['Todas', 'Solicitadas', 'Aceptadas', 'En proceso'].map((value) => DropdownMenuItem(value: value, child: Text(value))).toList(),
+          onChanged: (value) => setState(() => _filter = value ?? 'Todas'),
+        ),
+        const SizedBox(height: 12),
+        if (_visible.isEmpty)
+          const Padding(padding: EdgeInsets.all(22), child: Center(child: Text('No hay citas que coincidan con el filtro.')))
+        else
+          for (final item in _visible) _AgendaAppointmentCard(
+            item: item,
+            accent: widget.brand.accentColor,
+            selected: item.id == _selectedId,
+            onTap: () => setState(() => _selectedId = item.id),
+          ),
+      ],
+    ),
+  );
+
+  Widget _agendaDetail(ClientAppointment? item) {
+    if (item == null) return Container(padding: const EdgeInsets.all(26), decoration: _agendaDecoration(), child: const Text('Selecciona una cita para ver su detalle.'));
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: _agendaDecoration(borderColor: widget.brand.accentColor.withValues(alpha: .48)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [const Expanded(child: Text('Detalle de la cita', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900))), _AgendaStatusChip(item: item)]),
+          const Divider(height: 24),
+          Row(children: [
+            CircleAvatar(radius: 34, backgroundColor: widget.brand.accentColor.withValues(alpha: .16), child: Icon(Icons.two_wheeler_rounded, color: widget.brand.accentColor, size: 35)),
+            const SizedBox(width: 12),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(item.clientName.isEmpty ? 'Cliente registrado' : item.clientName, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+              if (item.clientPhone.isNotEmpty) Text(item.clientPhone, style: const TextStyle(color: Color(0xFFC4C8CE))),
+              if (item.clientEmail.isNotEmpty) Text(item.clientEmail, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFC4C8CE))),
+            ])),
+          ]),
+          const SizedBox(height: 16),
+          _AgendaDetailLine(icon: Icons.two_wheeler_outlined, label: 'Moto', value: item.motorcycleName),
+          _AgendaDetailLine(icon: Icons.calendar_month_outlined, label: 'Fecha', value: _agendaDate(item.date)),
+          _AgendaDetailLine(icon: Icons.schedule_outlined, label: 'Hora', value: item.time),
+          _AgendaDetailLine(icon: Icons.build_outlined, label: 'Servicio', value: item.serviceType),
+          _AgendaDetailLine(icon: Icons.engineering_outlined, label: 'Mecánico', value: item.mechanicName.isEmpty ? 'Sin asignar' : item.mechanicName),
+          const SizedBox(height: 12),
+          const Text('Motivo de la cita', style: TextStyle(fontWeight: FontWeight.w900)),
+          const SizedBox(height: 5),
+          Text(item.notes.isEmpty ? 'El cliente no agregó observaciones.' : item.notes, style: const TextStyle(color: Color(0xFFC8CDD3))),
+          const SizedBox(height: 18),
+          if (item.status == 'Solicitada') SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: () => _accept(item), icon: const Icon(Icons.check_circle_outline), label: const Text('Aceptar cita'), style: FilledButton.styleFrom(backgroundColor: const Color(0xFF20C77A), foregroundColor: Colors.black))),
+          if (item.status != 'Solicitada')
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: null,
+                icon: Icon(Icons.build_circle_outlined),
+                label: Text('Gestiona avances en Servicio técnico'),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  BoxDecoration _agendaDecoration({Color? borderColor}) => BoxDecoration(color: const Color(0xEE1A1D22), borderRadius: BorderRadius.circular(16), border: Border.all(color: borderColor ?? const Color(0xFF363B43)));
+}
+
+class _AgendaMetric extends StatelessWidget {
+  const _AgendaMetric({required this.icon, required this.color, required this.value, required this.label});
+  final IconData icon; final Color color; final int value; final String label;
+  @override Widget build(BuildContext context) => Container(width: 168, padding: const EdgeInsets.all(13), decoration: BoxDecoration(color: color.withValues(alpha: .13), borderRadius: BorderRadius.circular(14), border: Border.all(color: color.withValues(alpha: .55))), child: Row(children: [Icon(icon, color: color), const SizedBox(width: 10), Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('$value', style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w900)), Text(label, style: const TextStyle(fontSize: 12))]) ]));
+}
+
+class _AgendaAppointmentCard extends StatelessWidget {
+  const _AgendaAppointmentCard({required this.item, required this.accent, required this.selected, required this.onTap});
+  final ClientAppointment item; final Color accent; final bool selected; final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 9),
+    child: Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Ink(
+          padding: const EdgeInsets.all(11),
+          decoration: BoxDecoration(
+            color: selected ? accent.withValues(alpha: .14) : const Color(0xFF24282E),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: selected ? accent : const Color(0xFF3A4048)),
+          ),
+          child: Row(
+            children: [
+              CircleAvatar(
+                backgroundColor: accent.withValues(alpha: .16),
+                child: Icon(Icons.two_wheeler_rounded, color: accent),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(item.clientName.isEmpty ? 'Cliente registrado' : item.clientName, style: const TextStyle(fontWeight: FontWeight.w900)),
+                    Text('${item.motorcycleName} · ${item.serviceType}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFC4C8CE), fontSize: 12)),
+                    Text('${_agendaDate(item.date)} · ${item.time}', style: TextStyle(color: accent, fontSize: 12, fontWeight: FontWeight.w700)),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              _AgendaStatusChip(item: item),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _AgendaStatusChip extends StatelessWidget {
+  const _AgendaStatusChip({required this.item}); final ClientAppointment item;
+  @override Widget build(BuildContext context) { final color = item.status == 'Solicitada' ? const Color(0xFFFFB020) : item.status == 'En proceso' ? const Color(0xFF46A6FF) : const Color(0xFF20C77A); final label = item.status == 'Solicitada' ? 'Solicitada' : item.status == 'En proceso' ? 'En proceso' : 'Aceptada'; return Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6), decoration: BoxDecoration(color: color.withValues(alpha: .18), borderRadius: BorderRadius.circular(20)), child: Text(label, style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w900))); }
+}
+
+class _AgendaDetailLine extends StatelessWidget {
+  const _AgendaDetailLine({required this.icon, required this.label, required this.value}); final IconData icon; final String label; final String value;
+  @override Widget build(BuildContext context) => Padding(padding: const EdgeInsets.only(bottom: 8), child: Row(children: [const SizedBox(width: 0), Icon(icon, size: 18, color: Color(0xFFB7BDC5)), const SizedBox(width: 8), Text('$label: ', style: const TextStyle(fontWeight: FontWeight.w800)), Expanded(child: Text(value, overflow: TextOverflow.ellipsis))]));
+}
+
+String _agendaDate(DateTime date) => '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
 
 class _WorkshopServicePanel extends StatefulWidget {
   const _WorkshopServicePanel({required this.workshopId, required this.brand});
