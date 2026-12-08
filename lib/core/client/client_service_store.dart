@@ -1016,6 +1016,13 @@ class ClientServiceStore {
 
   ClientAppointment _appointmentFromCloud(Map<String, dynamic> row) {
     final scheduled = DateTime.tryParse(row['scheduled_at']?.toString() ?? '');
+    // Las citas históricas no guardaban los datos de contacto directamente.
+    // `listWorkshopAppointments` adjunta el perfil para que el administrador
+    // pueda saber de inmediato quién solicitó cada cita.
+    final rawProfile = row['client_profile'];
+    final profile = rawProfile is Map
+        ? Map<String, dynamic>.from(rawProfile)
+        : const <String, dynamic>{};
     return ClientAppointment(
       id: row['id']?.toString() ?? '',
       motorcycleId: row['motorcycle_id']?.toString() ?? '',
@@ -1032,6 +1039,15 @@ class ClientServiceStore {
       serviceStage: row['service_stage']?.toString() ?? 'Cita solicitada',
       mechanicName: row['mechanic_name']?.toString() ?? '',
       requestedMechanicName: row['requested_mechanic_name']?.toString() ?? '',
+      clientName: row['client_name']?.toString().trim().isNotEmpty == true
+          ? row['client_name'].toString()
+          : profile['full_name']?.toString() ?? '',
+      clientEmail: row['client_email']?.toString().trim().isNotEmpty == true
+          ? row['client_email'].toString()
+          : profile['email']?.toString() ?? '',
+      clientPhone: row['client_phone']?.toString().trim().isNotEmpty == true
+          ? row['client_phone'].toString()
+          : profile['phone']?.toString() ?? '',
       serviceReport: ClientServiceReport.fromMap(
         row['service_report'] is Map
             ? Map<String, dynamic>.from(row['service_report'] as Map)

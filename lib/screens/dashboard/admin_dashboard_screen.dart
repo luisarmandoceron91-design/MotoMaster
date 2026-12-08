@@ -924,7 +924,11 @@ class _DashboardScaffoldState extends State<_DashboardScaffold> {
         onOpenSection: (index) => setState(() => _selected = index),
         onPersonalization: _openPersonalization,
       ),
-      1 => _WorkshopAgendaPanel(workshopId: widget.workshopId, brand: brand),
+      1 => _WorkshopAgendaPanel(
+        workshopId: widget.workshopId,
+        brand: brand,
+        onOpenTechnical: () => setState(() => _selected = 2),
+      ),
       2 => _WorkshopServicePanel(workshopId: widget.workshopId, brand: brand),
       3 => _WorkshopChatPanel(
         workshopId: widget.workshopId,
@@ -1722,10 +1726,15 @@ class _WorkshopOverviewData {
 }
 
 class _WorkshopAgendaPanel extends StatefulWidget {
-  const _WorkshopAgendaPanel({required this.workshopId, required this.brand});
+  const _WorkshopAgendaPanel({
+    required this.workshopId,
+    required this.brand,
+    required this.onOpenTechnical,
+  });
 
   final String workshopId;
   final WorkshopBrand brand;
+  final VoidCallback onOpenTechnical;
 
   @override
   State<_WorkshopAgendaPanel> createState() => _WorkshopAgendaPanelState();
@@ -1735,6 +1744,8 @@ class _WorkshopAgendaPanelState extends State<_WorkshopAgendaPanel> {
   final _store = ClientServiceStore();
   final _search = TextEditingController();
   List<ClientAppointment> _items = const [];
+  List<ClientAppointment> _allItems = const [];
+  Map<String, ClientMotorcycle> _motorcyclesById = const {};
   String _filter = 'Todas';
   String? _selectedId;
 
@@ -1755,11 +1766,24 @@ class _WorkshopAgendaPanelState extends State<_WorkshopAgendaPanel> {
 
   Future<void> _load() async {
     final all = await _store.listWorkshopAppointments(widget.workshopId);
+    final clientIds = all
+        .map((item) => item.clientId)
+        .where((id) => id.isNotEmpty)
+        .toSet()
+        .toList(growable: false);
+    final motorcycleGroups = await Future.wait(
+      clientIds.map((id) => _store.listMotorcycles(widget.workshopId, id)),
+    );
     if (!mounted) return;
     final items = all.where((item) => item.isOpen).toList()
       ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
     setState(() {
       _items = items;
+      _allItems = all;
+      _motorcyclesById = {
+        for (final group in motorcycleGroups)
+          for (final motorcycle in group) motorcycle.id: motorcycle,
+      };
       _selectedId ??= items.isEmpty ? null : items.first.id;
       if (!items.any((item) => item.id == _selectedId)) {
         _selectedId = items.isEmpty ? null : items.first.id;
@@ -1797,7 +1821,8 @@ class _WorkshopAgendaPanelState extends State<_WorkshopAgendaPanel> {
     'Solicitadas' => _items.where((item) => item.status == 'Solicitada').length,
     'Aceptadas' => _items.where((item) => item.serviceStage == 'Cita aceptada').length,
     'En proceso' => _items.where((item) => item.status == 'En proceso').length,
-    _ => _items.where((item) => item.serviceStage == 'Moto recibida').length,
+    'En taller' => _items.where((item) => item.serviceStage == 'Moto recibida').length,
+    _ => _allItems.where((item) => !item.isOpen || item.status == 'Completada').length,
   };
 
   @override
@@ -1831,6 +1856,7 @@ class _WorkshopAgendaPanelState extends State<_WorkshopAgendaPanel> {
             _AgendaMetric(icon: Icons.check_circle_rounded, color: const Color(0xFF20C77A), value: _count('Aceptadas'), label: 'Aceptadas'),
             _AgendaMetric(icon: Icons.build_rounded, color: const Color(0xFFFFA726), value: _count('En proceso'), label: 'En proceso'),
             _AgendaMetric(icon: Icons.garage_rounded, color: const Color(0xFF25B9E8), value: _count('En taller'), label: 'En taller'),
+            _AgendaMetric(icon: Icons.task_alt_rounded, color: const Color(0xFFE74F78), value: _count('Finalizadas'), label: 'Finalizadas'),
           ],
         ),
         const SizedBox(height: 18),
@@ -1876,12 +1902,14 @@ class _WorkshopAgendaPanelState extends State<_WorkshopAgendaPanel> {
         if (_visible.isEmpty)
           const Padding(padding: EdgeInsets.all(22), child: Center(child: Text('No hay citas que coincidan con el filtro.')))
         else
-          for (final item in _visible) _AgendaAppointmentCard(
-            item: item,
-            accent: widget.brand.accentColor,
-            selected: item.id == _selectedId,
-            onTap: () => setState(() => _selectedId = item.id),
-          ),
+          for (final item in _visible)
+            _AgendaAppointmentCard(
+              item: item,
+              motorcycle: _motorcyclesById[item.motorcycleId],
+              accent: widget.brand.accentColor,
+              selected: item.id == _selectedId,
+              onTap: () => setState(() => _selectedId = item.id),
+            ),
       ],
     ),
   );
@@ -1897,7 +1925,7 @@ class _WorkshopAgendaPanelState extends State<_WorkshopAgendaPanel> {
           Row(children: [const Expanded(child: Text('Detalle de la cita', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900))), _AgendaStatusChip(item: item)]),
           const Divider(height: 24),
           Row(children: [
-            CircleAvatar(radius: 34, backgroundColor: widget.brand.accentColor.withValues(alpha: .16), child: Icon(Icons.two_wheeler_rounded, color: widget.brand.accentColor, size: 35)),
+            Container(width: 102, height: 76, decoration: BoxDecoration(color: const Color(0xFF0D1420), borderRadius: BorderRadius.circular(12), border: Border.all(color: widget.brand.accentColor.withValues(alpha: .42))), child: Icon(Icons.two_wheeler_rounded, color: widget.brand.accentColor, size: 48)),
             const SizedBox(width: 12),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(item.clientName.isEmpty ? 'Cliente registrado' : item.clientName, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
@@ -1906,24 +1934,27 @@ class _WorkshopAgendaPanelState extends State<_WorkshopAgendaPanel> {
             ])),
           ]),
           const SizedBox(height: 16),
-          _AgendaDetailLine(icon: Icons.two_wheeler_outlined, label: 'Moto', value: item.motorcycleName),
+          _AgendaDetailLine(icon: Icons.two_wheeler_outlined, label: 'Vehículo', value: _motorcyclesById[item.motorcycleId]?.displayName ?? item.motorcycleName),
+          _AgendaDetailLine(icon: Icons.confirmation_number_outlined, label: 'Placa', value: _motorcyclesById[item.motorcycleId]?.plate.isNotEmpty == true ? _motorcyclesById[item.motorcycleId]!.plate : 'Sin placa'),
+          _AgendaDetailLine(icon: Icons.palette_outlined, label: 'Color', value: _motorcyclesById[item.motorcycleId]?.color.isNotEmpty == true ? _motorcyclesById[item.motorcycleId]!.color : 'No registrado'),
+          _AgendaDetailLine(icon: Icons.event_outlined, label: 'Año', value: _motorcyclesById[item.motorcycleId]?.year.isNotEmpty == true ? _motorcyclesById[item.motorcycleId]!.year : 'No registrado'),
           _AgendaDetailLine(icon: Icons.calendar_month_outlined, label: 'Fecha', value: _agendaDate(item.date)),
           _AgendaDetailLine(icon: Icons.schedule_outlined, label: 'Hora', value: item.time),
           _AgendaDetailLine(icon: Icons.build_outlined, label: 'Servicio', value: item.serviceType),
           _AgendaDetailLine(icon: Icons.engineering_outlined, label: 'Mecánico', value: item.mechanicName.isEmpty ? 'Sin asignar' : item.mechanicName),
           const SizedBox(height: 12),
-          const Text('Motivo de la cita', style: TextStyle(fontWeight: FontWeight.w900)),
+          const Text('Descripción de la falla / Motivo de la cita', style: TextStyle(fontWeight: FontWeight.w900)),
           const SizedBox(height: 5),
-          Text(item.notes.isEmpty ? 'El cliente no agregó observaciones.' : item.notes, style: const TextStyle(color: Color(0xFFC8CDD3))),
+          Container(width: double.infinity, padding: const EdgeInsets.all(11), decoration: BoxDecoration(color: const Color(0xFF20252D), borderRadius: BorderRadius.circular(10), border: Border.all(color: const Color(0xFF3C4350))), child: Text(item.notes.isEmpty ? 'El cliente no agregó observaciones.' : item.notes, style: const TextStyle(color: Color(0xFFC8CDD3)))),
           const SizedBox(height: 18),
           if (item.status == 'Solicitada') SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: () => _accept(item), icon: const Icon(Icons.check_circle_outline), label: const Text('Aceptar cita'), style: FilledButton.styleFrom(backgroundColor: const Color(0xFF20C77A), foregroundColor: Colors.black))),
           if (item.status != 'Solicitada')
             SizedBox(
               width: double.infinity,
               child: OutlinedButton.icon(
-                onPressed: null,
+                onPressed: widget.onOpenTechnical,
                 icon: Icon(Icons.build_circle_outlined),
-                label: Text('Gestiona avances en Servicio técnico'),
+                label: const Text('Gestionar en Servicio técnico'),
               ),
             ),
         ],
@@ -1941,8 +1972,8 @@ class _AgendaMetric extends StatelessWidget {
 }
 
 class _AgendaAppointmentCard extends StatelessWidget {
-  const _AgendaAppointmentCard({required this.item, required this.accent, required this.selected, required this.onTap});
-  final ClientAppointment item; final Color accent; final bool selected; final VoidCallback onTap;
+  const _AgendaAppointmentCard({required this.item, required this.motorcycle, required this.accent, required this.selected, required this.onTap});
+  final ClientAppointment item; final ClientMotorcycle? motorcycle; final Color accent; final bool selected; final VoidCallback onTap;
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(bottom: 9),
@@ -1970,7 +2001,8 @@ class _AgendaAppointmentCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(item.clientName.isEmpty ? 'Cliente registrado' : item.clientName, style: const TextStyle(fontWeight: FontWeight.w900)),
-                    Text('${item.motorcycleName} · ${item.serviceType}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFC4C8CE), fontSize: 12)),
+                    Text('${motorcycle?.displayName ?? item.motorcycleName}  |  Placa: ${motorcycle?.plate.isNotEmpty == true ? motorcycle!.plate : 'Sin placa'}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFC4C8CE), fontSize: 12)),
+                    Text('Falla: ${item.notes.isEmpty ? item.serviceType : item.notes}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFD6DAE0), fontSize: 12)),
                     Text('${_agendaDate(item.date)} · ${item.time}', style: TextStyle(color: accent, fontSize: 12, fontWeight: FontWeight.w700)),
                   ],
                 ),
