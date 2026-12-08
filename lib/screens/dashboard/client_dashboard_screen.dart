@@ -4203,6 +4203,7 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
   var _refreshing = false;
   var _refreshToken = 0;
   Timer? _availabilityTimer;
+  Timer? _serviceRefreshTimer;
   RealtimeChannel? _availabilityChannel;
   bool _showingDeactivation = false;
 
@@ -4240,6 +4241,12 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
       const Duration(seconds: 5),
       (_) => _checkWorkshopAvailability(),
     );
+    // Consulta los avances publicados por el taller desde otros equipos.
+    // Así el cliente ve la orden, el estado y el valor sin cerrar sesión.
+    _serviceRefreshTimer = Timer.periodic(
+      const Duration(seconds: 12),
+      (_) => _reload(),
+    );
   }
 
   @override
@@ -4247,6 +4254,7 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
     ClientServiceStore.revision.removeListener(_reload);
     ClientCartStore.revision.removeListener(_reloadCartItemCount);
     _availabilityTimer?.cancel();
+    _serviceRefreshTimer?.cancel();
     if (_availabilityChannel != null) {
       ApiClient().client.removeChannel(_availabilityChannel!);
     }

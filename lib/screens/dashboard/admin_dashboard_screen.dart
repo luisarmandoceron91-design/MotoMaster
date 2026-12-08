@@ -2197,7 +2197,7 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
     }
   }
 
-  Future<void> _editServiceReport(ClientAppointment appointment) async {
+  Future<bool> _editServiceReport(ClientAppointment appointment) async {
     final report = appointment.serviceReport;
     final mileage = TextEditingController(text: report.mileage);
     final mechanic = TextEditingController(
@@ -2219,19 +2219,46 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
     final shouldPublish = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Orden detallada del servicio'),
+        title: Row(
+          children: [
+            Icon(Icons.receipt_long_rounded, color: widget.brand.accentColor),
+            const SizedBox(width: 10),
+            const Expanded(child: Text('Orden detallada del servicio')),
+          ],
+        ),
         content: SizedBox(
-          width: 620,
+          width: 720,
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('El cliente verá esta información y podrá descargarla.', style: Theme.of(context).textTheme.bodySmall),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: widget.brand.accentColor.withValues(alpha: .12),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    'Orden ${appointment.id.isEmpty ? 'sin número' : appointment.id.substring(0, appointment.id.length < 8 ? appointment.id.length : 8).toUpperCase()} · '
+                    '${appointment.motorcycleName}\nEl cliente verá estos datos en tiempo real y podrá descargar la factura.',
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                  ),
+                ),
                 const SizedBox(height: 12),
-                TextField(controller: mileage, decoration: const InputDecoration(labelText: 'Kilometraje de ingreso')),
-                TextField(controller: mechanic, decoration: const InputDecoration(labelText: 'Mecánico que atendió')),
-                TextField(controller: diagnosis, minLines: 2, maxLines: 4, decoration: const InputDecoration(labelText: 'Diagnóstico, daños o novedades', alignLabelWithHint: true)),
+                const Text('Información del servicio', style: TextStyle(fontWeight: FontWeight.w900)),
+                const SizedBox(height: 8),
+                TextField(controller: mileage, decoration: const InputDecoration(prefixIcon: Icon(Icons.speed_outlined), labelText: 'Kilometraje de ingreso')),
                 const SizedBox(height: 10),
+                TextField(controller: mechanic, decoration: const InputDecoration(prefixIcon: Icon(Icons.engineering_outlined), labelText: 'Mecánico que atendió *')),
+                const SizedBox(height: 10),
+                TextField(controller: diagnosis, minLines: 2, maxLines: 4, decoration: const InputDecoration(prefixIcon: Icon(Icons.description_outlined), labelText: 'Diagnóstico, daños o novedades *', alignLabelWithHint: true)),
+                const SizedBox(height: 10),
+                const Text('Repuestos instalados', style: TextStyle(fontWeight: FontWeight.w900)),
+                const SizedBox(height: 4),
+                const Text('Una línea por repuesto: nombre | marca | cantidad | precio unitario', style: TextStyle(color: Color(0xFFAAB0B8), fontSize: 11)),
+                const SizedBox(height: 7),
                 TextField(
                   controller: parts,
                   minLines: 3,
@@ -2243,6 +2270,10 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
                   ),
                 ),
                 const SizedBox(height: 10),
+                const Text('Mano de obra', style: TextStyle(fontWeight: FontWeight.w900)),
+                const SizedBox(height: 4),
+                const Text('Una línea por trabajo: descripción | precio', style: TextStyle(color: Color(0xFFAAB0B8), fontSize: 11)),
+                const SizedBox(height: 7),
                 TextField(
                   controller: labor,
                   minLines: 2,
@@ -2258,7 +2289,7 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
           FilledButton.icon(
             onPressed: () => Navigator.pop(context, true),
             icon: const Icon(Icons.publish_outlined),
@@ -2268,6 +2299,13 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
       ),
     );
     if (shouldPublish == true) {
+      if (mechanic.text.trim().isEmpty || diagnosis.text.trim().isEmpty) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Completa el mecánico y el diagnóstico antes de publicar la orden.')));
+        }
+        mileage.dispose(); mechanic.dispose(); diagnosis.dispose(); parts.dispose(); labor.dispose();
+        return false;
+      }
       try {
         final updated = ClientServiceReport(
           published: true,
@@ -2279,6 +2317,8 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
         );
         await _store.saveServiceReport(appointment, updated);
         await _load();
+        mileage.dispose(); mechanic.dispose(); diagnosis.dispose(); parts.dispose(); labor.dispose();
+        return true;
       } on AppointmentPersistenceException {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No se pudo publicar la orden. Inténtalo de nuevo.')));
@@ -2286,6 +2326,7 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
       }
     }
     mileage.dispose(); mechanic.dispose(); diagnosis.dispose(); parts.dispose(); labor.dispose();
+    return false;
   }
 
   List<ClientServiceReportLine> _reportParts(String value) => value
@@ -2547,6 +2588,18 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
                         ],
                         onChanged: (stage) async {
                           if (stage == null) return;
+                          if ((stage == 'Lista para entregar' ||
+                                  stage == 'Entregada') &&
+                              !item.serviceReport.published) {
+                            final published = await _editServiceReport(item);
+                            if (!published) {
+                              if (mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Primero debes publicar la orden detallada para informar al cliente y marcar la moto como lista.')));
+                              }
+                              return;
+                            }
+                            await _load();
+                          }
                           await _store.updateAppointmentStage(
                             item,
                             stage,
