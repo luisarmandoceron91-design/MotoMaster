@@ -2124,6 +2124,7 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
   final _store = ClientServiceStore();
   List<ClientAppointment> _appointments = const [];
   List<WorkshopMechanic> _mechanics = const [];
+  String? _selectedServiceId;
 
   @override
   void initState() {
@@ -2151,6 +2152,10 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
           .where((item) => item.isOpen)
           .toList(growable: false);
       _mechanics = results[1] as List<WorkshopMechanic>;
+      _selectedServiceId ??= _appointments.isEmpty ? null : _appointments.first.id;
+      if (!_appointments.any((item) => item.id == _selectedServiceId)) {
+        _selectedServiceId = _appointments.isEmpty ? null : _appointments.first.id;
+      }
     });
   }
 
@@ -2284,6 +2289,14 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
                     alignLabelWithHint: true,
                   ),
                 ),
+                const SizedBox(height: 16),
+                AnimatedBuilder(
+                  animation: Listenable.merge([parts, labor]),
+                  builder: (context, _) => _liveReportTable(
+                    _reportParts(parts.text),
+                    _reportLabor(labor.text),
+                  ),
+                ),
               ],
             ),
           ),
@@ -2351,8 +2364,285 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
           ))
       .toList();
 
+  /// Vista tipo documento: se actualiza mientras se escriben repuestos o
+  /// mano de obra y siempre muestra los subtotales y el total final.
+  Widget _liveReportTable(
+    List<ClientServiceReportLine> parts,
+    List<ClientServiceLaborLine> labor,
+  ) {
+    final partsTotal = parts.fold<int>(0, (sum, item) => sum + item.subtotalCents);
+    final laborTotal = labor.fold<int>(0, (sum, item) => sum + item.priceCents);
+    final total = partsTotal + laborTotal;
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: const Color(0xFF151B22),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: widget.brand.accentColor.withValues(alpha: .55)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(11),
+            decoration: BoxDecoration(
+              color: widget.brand.accentColor.withValues(alpha: .16),
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(11)),
+            ),
+            child: const Text('Vista previa de la orden', style: TextStyle(fontWeight: FontWeight.w900)),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(10),
+            child: Table(
+              columnWidths: const {0: FlexColumnWidth(3), 1: FlexColumnWidth(1.5), 2: FlexColumnWidth(1), 3: FlexColumnWidth(1.4), 4: FlexColumnWidth(1.5)},
+              border: TableBorder.all(color: const Color(0xFF46515C)),
+              defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+              children: [
+                _documentTableRow(const ['Repuesto', 'Marca', 'Cant.', 'V. unitario', 'Subtotal'], header: true),
+                if (parts.isEmpty)
+                  _documentTableRow(const ['Sin repuestos', '—', '—', '—', '—'])
+                else
+                  for (final item in parts)
+                    _documentTableRow([item.name, item.brand.isEmpty ? '—' : item.brand, '${item.quantity}', commerceMoney(item.unitPriceCents), commerceMoney(item.subtotalCents)]),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Text('Mano de obra: ${labor.isEmpty ? 'sin registros' : labor.map((item) => '${item.description} (${commerceMoney(item.priceCents)})').join(' · ')}', style: const TextStyle(fontSize: 12)),
+          ),
+          const SizedBox(height: 9),
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(children: [
+              _documentTotal('Subtotal repuestos', partsTotal),
+              _documentTotal('Subtotal mano de obra', laborTotal),
+              const Divider(),
+              _documentTotal('VALOR TOTAL A PAGAR', total, prominent: true),
+            ]),
+          ),
+        ],
+      ),
+    );
+  }
+
+  TableRow _documentTableRow(List<String> values, {bool header = false}) => TableRow(
+    decoration: BoxDecoration(color: header ? widget.brand.accentColor.withValues(alpha: .20) : null),
+    children: values.map((value) => Padding(padding: const EdgeInsets.all(7), child: Text(value, style: TextStyle(fontSize: 11, fontWeight: header ? FontWeight.w900 : FontWeight.w500)))).toList(),
+  );
+
+  Widget _documentTotal(String label, int cents, {bool prominent = false}) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 3),
+    child: Row(children: [Expanded(child: Text(label, style: TextStyle(fontWeight: prominent ? FontWeight.w900 : FontWeight.w700))), Text(commerceMoney(cents), style: TextStyle(color: prominent ? widget.brand.accentColor : null, fontSize: prominent ? 20 : 14, fontWeight: FontWeight.w900))]),
+  );
+
+  ClientAppointment? get _selectedService {
+    for (final item in _appointments) {
+      if (item.id == _selectedServiceId) return item;
+    }
+    return _appointments.isEmpty ? null : _appointments.first;
+  }
+
+  Color _serviceStageColor(String stage) => switch (stage) {
+        'En diagnóstico' => const Color(0xFF46A6FF),
+        'En reparación' => const Color(0xFF12CFE0),
+        'Lista para entregar' => const Color(0xFF20C77A),
+        'Pruebas finales' => const Color(0xFFA96DFF),
+        _ => const Color(0xFFFFB020),
+      };
+
+  Future<void> _changeServiceStage(
+    ClientAppointment item,
+    String stage,
+  ) async {
+    if ((stage == 'Lista para entregar' || stage == 'Entregada') &&
+        !item.serviceReport.published) {
+      final published = await _editServiceReport(item);
+      if (!published) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Publica primero la orden detallada para informar al cliente.')));
+        }
+        return;
+      }
+      await _load();
+      item = _appointments.firstWhere(
+        (current) => current.id == item.id,
+        orElse: () => item,
+      );
+    }
+    await _store.updateAppointmentStage(item, stage, mechanicName: item.mechanicName);
+    await _load();
+  }
+
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) => _modernServiceDashboard(context);
+
+  Widget _modernServiceDashboard(BuildContext context) {
+    final selected = _selectedService;
+    final diagnostic = _appointments.where((item) => item.serviceStage == 'En diagnóstico').length;
+    final repairing = _appointments.where((item) => item.serviceStage == 'En reparación').length;
+    final testing = _appointments.where((item) => item.serviceStage == 'Pruebas finales').length;
+    final ready = _appointments.where((item) => item.serviceStage == 'Lista para entregar').length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(children: [
+          Icon(Icons.handyman_rounded, color: widget.brand.accentColor, size: 29),
+          const SizedBox(width: 10),
+          const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Servicio técnico', style: TextStyle(fontSize: 27, fontWeight: FontWeight.w900)),
+            Text('Órdenes de reparación y avances en tiempo real', style: TextStyle(color: Color(0xFFADB4BD))),
+          ])),
+          IconButton(onPressed: _load, tooltip: 'Actualizar órdenes', icon: const Icon(Icons.refresh_rounded)),
+        ]),
+        const SizedBox(height: 16),
+        Wrap(spacing: 10, runSpacing: 10, children: [
+          _serviceMetric(Icons.biotech_outlined, 'En diagnóstico', diagnostic, const Color(0xFF46A6FF)),
+          _serviceMetric(Icons.inventory_2_outlined, 'Esperando repuesto', _appointments.where((item) => item.serviceStage == 'Moto recibida').length, const Color(0xFFFFA726)),
+          _serviceMetric(Icons.build_circle_outlined, 'En reparación', repairing, const Color(0xFF12CFE0)),
+          _serviceMetric(Icons.verified_rounded, 'Listas para entregar', ready, const Color(0xFF20C77A)),
+        ]),
+        const SizedBox(height: 16),
+        if (selected == null)
+          _serviceEmpty()
+        else
+          LayoutBuilder(builder: (context, constraints) {
+            final list = _serviceOrders();
+            final detail = _serviceOrderDetail(selected, testing);
+            if (constraints.maxWidth < 980) return Column(children: [list, const SizedBox(height: 14), detail]);
+            return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [SizedBox(width: 370, child: list), const SizedBox(width: 14), Expanded(child: detail)]);
+          }),
+      ],
+    );
+  }
+
+  Widget _serviceMetric(IconData icon, String label, int value, Color color) => Container(
+    width: 214, padding: const EdgeInsets.all(15),
+    decoration: BoxDecoration(color: color.withValues(alpha: .13), borderRadius: BorderRadius.circular(14), border: Border.all(color: color.withValues(alpha: .58))),
+    child: Row(children: [Icon(icon, color: color, size: 28), const SizedBox(width: 12), Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('$value', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900)), Text(label, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12))])]),
+  );
+
+  Widget _serviceEmpty() => Container(
+    width: double.infinity, padding: const EdgeInsets.all(36),
+    decoration: BoxDecoration(color: const Color(0xEE1B2027), borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFF3B4550))),
+    child: const Column(children: [Icon(Icons.two_wheeler_rounded, size: 48, color: Color(0xFF9EA6B0)), SizedBox(height: 12), Text('No hay motos en servicio', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)), SizedBox(height: 4), Text('Las citas aceptadas aparecerán aquí para iniciar su seguimiento.', style: TextStyle(color: Color(0xFFB0B7C0)))]),
+  );
+
+  Widget _serviceOrders() => Container(
+    padding: const EdgeInsets.all(14), decoration: _serviceBox(),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [const Expanded(child: Text('Órdenes en taller', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900))), Text('${_appointments.length} activas', style: const TextStyle(color: Color(0xFF9FA8B2), fontSize: 12))]),
+      const SizedBox(height: 12),
+      for (final item in _appointments) _serviceOrderTile(item),
+    ]),
+  );
+
+  Widget _serviceOrderTile(ClientAppointment item) {
+    final selected = item.id == _selectedServiceId;
+    final color = _serviceStageColor(item.serviceStage);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 9),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(13), onTap: () => setState(() => _selectedServiceId = item.id),
+        child: Ink(padding: const EdgeInsets.all(11), decoration: BoxDecoration(color: selected ? widget.brand.accentColor.withValues(alpha: .15) : const Color(0xFF222831), borderRadius: BorderRadius.circular(13), border: Border.all(color: selected ? widget.brand.accentColor : const Color(0xFF3A424C))),
+          child: Row(children: [
+            Container(width: 58, height: 58, decoration: BoxDecoration(color: const Color(0xFF111820), borderRadius: BorderRadius.circular(10)), child: Icon(Icons.two_wheeler_rounded, color: widget.brand.accentColor, size: 34)),
+            const SizedBox(width: 10),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(item.clientName.isEmpty ? 'Cliente registrado' : item.clientName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w900)),
+              Text(item.motorcycleName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFCCD2D9), fontSize: 12)),
+              const SizedBox(height: 5),
+              Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), decoration: BoxDecoration(color: color.withValues(alpha: .17), borderRadius: BorderRadius.circular(10)), child: Text(item.serviceStage, style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w900))),
+            ])),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  BoxDecoration _serviceBox() => BoxDecoration(color: const Color(0xEE1A2028), borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFF36414C)));
+
+  Widget _serviceOrderDetail(ClientAppointment item, int testing) {
+    final report = item.serviceReport;
+    final color = _serviceStageColor(item.serviceStage);
+    return Container(
+      padding: const EdgeInsets.all(18), decoration: _serviceBox(),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [const Icon(Icons.assignment_rounded), const SizedBox(width: 9), Expanded(child: Text('Orden de servicio · ${item.id.isEmpty ? 'NUEVA' : item.id.substring(0, item.id.length < 8 ? item.id.length : 8).toUpperCase()}', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900))), Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6), decoration: BoxDecoration(color: color.withValues(alpha: .18), borderRadius: BorderRadius.circular(14)), child: Text(item.serviceStage, style: TextStyle(color: color, fontWeight: FontWeight.w900, fontSize: 11)))]),
+        const Divider(height: 26),
+        LayoutBuilder(builder: (context, constraints) {
+          final info = _serviceIdentity(item);
+          final status = _serviceProgress(item);
+          if (constraints.maxWidth < 650) return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [info, const SizedBox(height: 16), status]);
+          return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: info), const SizedBox(width: 20), Expanded(child: status)]);
+        }),
+        const SizedBox(height: 16),
+        _serviceReportArea(item, report),
+        const SizedBox(height: 16),
+        Wrap(spacing: 10, runSpacing: 10, children: [
+          if (item.status == 'Solicitada') FilledButton.icon(onPressed: () async { await _store.decideAppointment(item, accept: true); await _load(); }, icon: const Icon(Icons.check_rounded), label: const Text('Aceptar cita')),
+          OutlinedButton.icon(onPressed: () => _addServiceNote(item), icon: const Icon(Icons.note_add_outlined), label: const Text('Agregar novedad')),
+          FilledButton.icon(onPressed: () => _editServiceReport(item), icon: const Icon(Icons.edit_note_rounded), label: Text(report.published ? 'Editar orden detallada' : 'Completar orden detallada')),
+          if (item.serviceStage != 'Lista para entregar' && item.serviceStage != 'Entregada') FilledButton.icon(onPressed: () => _changeServiceStage(item, 'Lista para entregar'), style: FilledButton.styleFrom(backgroundColor: const Color(0xFF20C77A), foregroundColor: Colors.black), icon: const Icon(Icons.verified_rounded), label: const Text('Marcar lista para entregar')),
+        ]),
+      ]),
+    );
+  }
+
+  Widget _serviceIdentity(ClientAppointment item) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    Container(width: 132, height: 92, decoration: BoxDecoration(color: const Color(0xFF101720), borderRadius: BorderRadius.circular(12), border: Border.all(color: widget.brand.accentColor.withValues(alpha: .4))), child: Icon(Icons.two_wheeler_rounded, color: widget.brand.accentColor, size: 60)),
+    const SizedBox(width: 13), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(item.motorcycleName, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)), const SizedBox(height: 5), Text('Cliente: ${item.clientName.isEmpty ? 'Cliente registrado' : item.clientName}', style: const TextStyle(fontWeight: FontWeight.w700)), if (item.clientPhone.isNotEmpty) Text(item.clientPhone, style: const TextStyle(color: Color(0xFFC1C8D0))), if (item.clientEmail.isNotEmpty) Text(item.clientEmail, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFC1C8D0))), Text('Ingreso: ${_agendaDate(item.date)} · ${item.time}', style: const TextStyle(color: Color(0xFFAAB3BD), fontSize: 12))])),
+  ]);
+
+  Widget _serviceProgress(ClientAppointment item) {
+    const stages = ['Moto recibida', 'En diagnóstico', 'En reparación', 'Pruebas finales', 'Lista para entregar'];
+    final current = stages.indexOf(item.serviceStage).clamp(0, stages.length - 1);
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Text('Avance del servicio', style: TextStyle(fontWeight: FontWeight.w900)), const SizedBox(height: 10),
+      Row(children: [for (var index = 0; index < stages.length; index++) Expanded(child: Column(children: [Icon(index <= current ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded, color: index <= current ? widget.brand.accentColor : const Color(0xFF7F8995)), const SizedBox(height: 4), Text(stages[index].replaceFirst('Moto ', ''), textAlign: TextAlign.center, style: TextStyle(fontSize: 10, color: index <= current ? Colors.white : const Color(0xFF9EA7B0)))]))]),
+      const SizedBox(height: 12), DropdownButtonFormField<String>(value: clientServiceStages.contains(item.serviceStage) ? item.serviceStage : clientServiceStages.first, decoration: const InputDecoration(labelText: 'Estado actual', prefixIcon: Icon(Icons.route_rounded)), items: clientServiceStages.map((stage) => DropdownMenuItem(value: stage, child: Text(stage))).toList(), onChanged: (stage) { if (stage != null) _changeServiceStage(item, stage); }),
+      const SizedBox(height: 9), DropdownButtonFormField<String>(value: _mechanics.any((mechanic) => mechanic.name == item.mechanicName) ? item.mechanicName : '', decoration: const InputDecoration(labelText: 'Mecánico asignado', prefixIcon: Icon(Icons.engineering_outlined)), items: [const DropdownMenuItem(value: '', child: Text('Sin asignar')), ..._mechanics.where((mechanic) => mechanic.active).map((mechanic) => DropdownMenuItem(value: mechanic.name, child: Text(mechanic.name)))], onChanged: (name) async { await _store.updateAppointmentStage(item, item.serviceStage, mechanicName: name ?? ''); await _load(); }),
+    ]);
+  }
+
+  Widget _serviceReportArea(ClientAppointment item, ClientServiceReport report) => Container(
+    padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: const Color(0xFF131A21), borderRadius: BorderRadius.circular(13), border: Border.all(color: const Color(0xFF36424E))),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [const Icon(Icons.fact_check_outlined), const SizedBox(width: 8), const Expanded(child: Text('Detalle del servicio', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900))), if (report.published) const Chip(label: Text('Publicado para cliente'))]),
+      const SizedBox(height: 10),
+      Text(report.diagnosis.isEmpty ? 'Aún no se ha publicado el diagnóstico. Completa la orden antes de entregar la moto.' : report.diagnosis, style: const TextStyle(color: Color(0xFFD0D6DD))),
+      const SizedBox(height: 14),
+      _serviceCostTable(report),
+    ]),
+  );
+
+  Widget _serviceCostTable(ClientServiceReport report) => Container(
+    width: double.infinity, decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), border: Border.all(color: const Color(0xFF3C4855))),
+    child: Column(children: [
+      const Padding(padding: EdgeInsets.all(10), child: Row(children: [Expanded(flex: 4, child: Text('Repuesto / trabajo', style: TextStyle(fontWeight: FontWeight.w900))), Expanded(child: Text('Cant.', style: TextStyle(fontWeight: FontWeight.w900))), Expanded(flex: 2, child: Text('Subtotal', textAlign: TextAlign.right, style: TextStyle(fontWeight: FontWeight.w900)))])),
+      const Divider(height: 1),
+      if (report.parts.isEmpty && report.labor.isEmpty)
+        const Padding(
+          padding: EdgeInsets.all(12),
+          child: Text(
+            'Sin valores publicados todavía.',
+            style: TextStyle(color: Color(0xFFAAB3BD)),
+          ),
+        )
+      else ...[
+        for (final part in report.parts) _costRow('${part.name}${part.brand.isEmpty ? '' : ' · ${part.brand}'}', '${part.quantity}', commerceMoney(part.subtotalCents)),
+        for (final labor in report.labor) _costRow(labor.description, 'M. obra', commerceMoney(labor.priceCents)),
+        Container(padding: const EdgeInsets.all(11), decoration: BoxDecoration(color: widget.brand.accentColor.withValues(alpha: .14), borderRadius: const BorderRadius.vertical(bottom: Radius.circular(10))), child: Row(children: [const Expanded(child: Text('VALOR TOTAL A PAGAR', style: TextStyle(fontWeight: FontWeight.w900))), Text(commerceMoney(report.totalCents), style: TextStyle(color: widget.brand.accentColor, fontSize: 19, fontWeight: FontWeight.w900))])),
+      ],
+    ]),
+  );
+
+  Widget _costRow(String name, String quantity, String value) => Padding(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8), child: Row(children: [Expanded(flex: 4, child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis)), Expanded(child: Text(quantity)), Expanded(flex: 2, child: Text(value, textAlign: TextAlign.right, style: const TextStyle(fontWeight: FontWeight.w800)))]));
+
+  // Diseño anterior conservado como referencia interna; el panel moderno es
+  // el que se muestra en producción.
+  Widget _legacyServiceDashboard(BuildContext context) => Container(
     width: double.infinity,
     padding: const EdgeInsets.all(18),
     decoration: BoxDecoration(
