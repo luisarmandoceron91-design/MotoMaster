@@ -1233,10 +1233,8 @@ class _PartsPageState extends State<_PartsPage> {
           duration: const Duration(milliseconds: 450),
           curve: Curves.easeOutBack,
           tween: Tween(begin: -34, end: 0),
-          builder: (context, offset, child) => Transform.translate(
-            offset: Offset(0, offset),
-            child: child,
-          ),
+          builder: (context, offset, child) =>
+              Transform.translate(offset: Offset(0, offset), child: child),
           child: Row(
             children: [
               const Icon(Icons.shopping_cart_rounded),
@@ -1265,8 +1263,12 @@ class _PartsPageState extends State<_PartsPage> {
           tween: Tween(begin: 0, end: 1),
           onEnd: entry.remove,
           builder: (context, value, _) {
-            final left = (size.width * .5) + ((size.width - 80) - (size.width * .5)) * value;
-            final top = (size.height * .54) + ((size.height - 130) - (size.height * .54)) * value;
+            final left =
+                (size.width * .5) +
+                ((size.width - 80) - (size.width * .5)) * value;
+            final top =
+                (size.height * .54) +
+                ((size.height - 130) - (size.height * .54)) * value;
             final scale = 1 - (.56 * value);
             return Stack(
               children: [
@@ -1275,7 +1277,10 @@ class _PartsPageState extends State<_PartsPage> {
                   top: top,
                   child: Transform.scale(
                     scale: scale,
-                    child: _FlyingCartProduct(product: product, accent: widget.accent),
+                    child: _FlyingCartProduct(
+                      product: product,
+                      accent: widget.accent,
+                    ),
                   ),
                 ),
                 Positioned(
@@ -1288,7 +1293,10 @@ class _PartsPageState extends State<_PartsPage> {
                       child: CircleAvatar(
                         radius: 25,
                         backgroundColor: widget.accent,
-                        child: const Icon(Icons.shopping_cart_rounded, color: Colors.black),
+                        child: const Icon(
+                          Icons.shopping_cart_rounded,
+                          color: Colors.black,
+                        ),
                       ),
                     ),
                   ),
@@ -1525,10 +1533,7 @@ class _FlyingCartProduct extends StatelessWidget {
 }
 
 class _ClientPurchasesPage extends StatefulWidget {
-  const _ClientPurchasesPage({
-    required this.clientId,
-    required this.accent,
-  });
+  const _ClientPurchasesPage({required this.clientId, required this.accent});
 
   final String clientId;
   final Color accent;
@@ -1565,7 +1570,9 @@ class _ClientPurchasesPageState extends State<_ClientPurchasesPage> {
     final workshops = results[1] as List<Workshop>;
     setState(() {
       _orders = results[0] as List<CommerceOrder>;
-      _workshopNames = {for (final workshop in workshops) workshop.id: workshop.name};
+      _workshopNames = {
+        for (final workshop in workshops) workshop.id: workshop.name,
+      };
       _loading = false;
     });
   }
@@ -1619,30 +1626,45 @@ class _ClientPurchasesPageState extends State<_ClientPurchasesPage> {
                 children: [
                   CircleAvatar(
                     backgroundColor: widget.accent.withValues(alpha: .14),
-                    child: Icon(Icons.shopping_bag_outlined, color: widget.accent),
+                    child: Icon(
+                      Icons.shopping_bag_outlined,
+                      color: widget.accent,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(order.productName, style: const TextStyle(fontWeight: FontWeight.w900)),
+                        Text(
+                          order.productName,
+                          style: const TextStyle(fontWeight: FontWeight.w900),
+                        ),
                         const SizedBox(height: 3),
                         Text(
                           '${_workshopName(order)} · ${_date(order.createdAt)}',
-                          style: const TextStyle(color: Color(0xFFB7BBC2), fontSize: 12),
+                          style: const TextStyle(
+                            color: Color(0xFFB7BBC2),
+                            fontSize: 12,
+                          ),
                         ),
                         const SizedBox(height: 3),
                         Text(
                           '${order.quantity} unidad(es) · ${commerceStatusLabel(order.status)}',
-                          style: const TextStyle(color: Color(0xFFB7BBC2), fontSize: 12),
+                          style: const TextStyle(
+                            color: Color(0xFFB7BBC2),
+                            fontSize: 12,
+                          ),
                         ),
                       ],
                     ),
                   ),
                   Text(
                     commerceMoney(order.subtotalCents),
-                    style: TextStyle(color: widget.accent, fontWeight: FontWeight.w900),
+                    style: TextStyle(
+                      color: widget.accent,
+                      fontWeight: FontWeight.w900,
+                    ),
                   ),
                 ],
               ),
@@ -1704,11 +1726,12 @@ class _ClientCartPageState extends State<_ClientCartPage> {
         if (itemKeys.contains(key)) productsByKey[key] = product;
       }
     }
-    if (mounted) setState(() {
-      _items = items;
-      _productsByKey = productsByKey;
-      _loading = false;
-    });
+    if (mounted)
+      setState(() {
+        _items = items;
+        _productsByKey = productsByKey;
+        _loading = false;
+      });
   }
 
   Future<void> _checkout() async {
@@ -1747,11 +1770,15 @@ class _ClientCartPageState extends State<_ClientCartPage> {
       final details = unavailable.isEmpty
           ? '$completed compra(s) registrada(s) correctamente.'
           : '$completed compra(s) registrada(s). Revisa disponibilidad de: ${unavailable.join(', ')}.';
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(details)));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(details)));
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('No fue posible completar el carrito: $error')),
+          SnackBar(
+            content: Text('No fue posible completar el carrito: $error'),
+          ),
         );
       }
     } finally {
@@ -1762,7 +1789,10 @@ class _ClientCartPageState extends State<_ClientCartPage> {
   @override
   Widget build(BuildContext context) {
     final total = _items.fold<int>(0, (value, item) => value + item.totalCents);
-    final totalUnits = _items.fold<int>(0, (value, item) => value + item.quantity);
+    final totalUnits = _items.fold<int>(
+      0,
+      (value, item) => value + item.quantity,
+    );
     return _Page(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1791,7 +1821,11 @@ class _ClientCartPageState extends State<_ClientCartPage> {
               Badge(
                 label: Text('$totalUnits'),
                 isLabelVisible: _items.isNotEmpty,
-                child: Icon(Icons.shopping_cart_outlined, color: widget.accent, size: 30),
+                child: Icon(
+                  Icons.shopping_cart_outlined,
+                  color: widget.accent,
+                  size: 30,
+                ),
               ),
             ],
           ),
@@ -1813,13 +1847,11 @@ class _ClientCartPageState extends State<_ClientCartPage> {
                 item: item,
                 product: _productsByKey[item.key],
                 accent: widget.accent,
-                onDecrease: () => _cart.setQuantity(
-                  widget.clientId,
-                  item,
-                  item.quantity - 1,
-                ),
+                onDecrease: () =>
+                    _cart.setQuantity(widget.clientId, item, item.quantity - 1),
                 onIncrease: () {
-                  final available = _productsByKey[item.key]?.stock ?? item.quantity;
+                  final available =
+                      _productsByKey[item.key]?.stock ?? item.quantity;
                   if (item.quantity < available) {
                     _cart.setQuantity(widget.clientId, item, item.quantity + 1);
                   }
@@ -1837,22 +1869,51 @@ class _ClientCartPageState extends State<_ClientCartPage> {
                 children: [
                   Row(
                     children: [
-                      const Expanded(child: Text('Total del carrito', style: TextStyle(fontWeight: FontWeight.w900))),
-                      Text(commerceMoney(total), style: TextStyle(color: widget.accent, fontSize: 22, fontWeight: FontWeight.w900)),
+                      const Expanded(
+                        child: Text(
+                          'Total del carrito',
+                          style: TextStyle(fontWeight: FontWeight.w900),
+                        ),
+                      ),
+                      Text(
+                        commerceMoney(total),
+                        style: TextStyle(
+                          color: widget.accent,
+                          fontSize: 22,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 8),
-                  const Text('Cada taller recibirá su pedido por separado para controlar inventario y entrega.', style: TextStyle(color: Color(0xFFB7BBC2), fontSize: 12)),
+                  const Text(
+                    'Cada taller recibirá su pedido por separado para controlar inventario y entrega.',
+                    style: TextStyle(color: Color(0xFFB7BBC2), fontSize: 12),
+                  ),
                   const SizedBox(height: 12),
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton.icon(
                       onPressed: _checkingOut ? null : _checkout,
                       icon: _checkingOut
-                          ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black))
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.black,
+                              ),
+                            )
                           : const Icon(Icons.lock_outline_rounded),
-                      label: Text(_checkingOut ? 'Procesando compras...' : 'Comprar desde el carrito'),
-                      style: FilledButton.styleFrom(backgroundColor: widget.accent, foregroundColor: Colors.black),
+                      label: Text(
+                        _checkingOut
+                            ? 'Procesando compras...'
+                            : 'Comprar desde el carrito',
+                      ),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: widget.accent,
+                        foregroundColor: Colors.black,
+                      ),
                     ),
                   ),
                 ],
@@ -1907,10 +1968,10 @@ class _CartItemCard extends StatelessWidget {
               onTap: photos.isEmpty
                   ? null
                   : () => showProductGallery(
-                        context,
-                        photos: photos,
-                        accent: accent,
-                      ),
+                      context,
+                      photos: photos,
+                      accent: accent,
+                    ),
               child: Ink(
                 width: 94,
                 height: 94,
@@ -1930,7 +1991,11 @@ class _CartItemCard extends StatelessWidget {
                           filterQuality: FilterQuality.high,
                         )
                       else
-                        Icon(Icons.inventory_2_outlined, color: accent, size: 34),
+                        Icon(
+                          Icons.inventory_2_outlined,
+                          color: accent,
+                          size: 34,
+                        ),
                       if (photos.isNotEmpty)
                         const Positioned(
                           right: 5,
@@ -1983,28 +2048,45 @@ class _CartItemCard extends StatelessWidget {
                   item.workshopName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: accent, fontSize: 12, fontWeight: FontWeight.w700),
+                  style: TextStyle(
+                    color: accent,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
                 if (item.brand.isNotEmpty)
                   Text(
                     item.brand,
-                    style: const TextStyle(color: Color(0xFFB7BBC2), fontSize: 12),
+                    style: const TextStyle(
+                      color: Color(0xFFB7BBC2),
+                      fontSize: 12,
+                    ),
                   ),
                 const SizedBox(height: 6),
                 if (soldOut)
                   const Text(
                     'No disponible actualmente',
-                    style: TextStyle(color: Color(0xFFFF727A), fontSize: 12, fontWeight: FontWeight.w800),
+                    style: TextStyle(
+                      color: Color(0xFFFF727A),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                    ),
                   )
                 else
                   Text(
                     '$stock disponible(s)',
-                    style: const TextStyle(color: Color(0xFF80E8AC), fontSize: 12),
+                    style: const TextStyle(
+                      color: Color(0xFF80E8AC),
+                      fontSize: 12,
+                    ),
                   ),
                 const SizedBox(height: 8),
                 Row(
                   children: [
-                    _QuantityButton(icon: Icons.remove_rounded, onPressed: onDecrease),
+                    _QuantityButton(
+                      icon: Icons.remove_rounded,
+                      onPressed: onDecrease,
+                    ),
                     Container(
                       width: 38,
                       height: 32,
@@ -2013,7 +2095,10 @@ class _CartItemCard extends StatelessWidget {
                         color: Color(0xFF252B31),
                         borderRadius: BorderRadius.horizontal(),
                       ),
-                      child: Text('${item.quantity}', style: const TextStyle(fontWeight: FontWeight.w900)),
+                      child: Text(
+                        '${item.quantity}',
+                        style: const TextStyle(fontWeight: FontWeight.w900),
+                      ),
                     ),
                     _QuantityButton(
                       icon: Icons.add_rounded,
@@ -2027,11 +2112,18 @@ class _CartItemCard extends StatelessWidget {
                       children: [
                         Text(
                           commerceMoney(item.unitPriceCents),
-                          style: TextStyle(color: accent, fontSize: 13, fontWeight: FontWeight.w800),
+                          style: TextStyle(
+                            color: accent,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                         Text(
                           'Subtotal ${commerceMoney(item.totalCents)}',
-                          style: const TextStyle(color: Color(0xFFB7BBC2), fontSize: 11),
+                          style: const TextStyle(
+                            color: Color(0xFFB7BBC2),
+                            fontSize: 11,
+                          ),
                         ),
                       ],
                     ),
@@ -2094,16 +2186,26 @@ class _ClientCommerceEmpty extends StatelessWidget {
       children: [
         Icon(icon, color: accent, size: 46),
         const SizedBox(height: 14),
-        Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+        Text(
+          title,
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+        ),
         const SizedBox(height: 6),
-        Text(text, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFFB7BBC2))),
+        Text(
+          text,
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: Color(0xFFB7BBC2)),
+        ),
         if (actionLabel != null && onAction != null) ...[
           const SizedBox(height: 16),
           FilledButton.icon(
             onPressed: onAction,
             icon: const Icon(Icons.storefront_outlined),
             label: Text(actionLabel!),
-            style: FilledButton.styleFrom(backgroundColor: accent, foregroundColor: Colors.black),
+            style: FilledButton.styleFrom(
+              backgroundColor: accent,
+              foregroundColor: Colors.black,
+            ),
           ),
         ],
       ],
@@ -4354,7 +4456,10 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
     final items = await _cart.list(_clientId);
     if (!mounted) return;
     setState(() {
-      _cartItemCount = items.fold<int>(0, (total, item) => total + item.quantity);
+      _cartItemCount = items.fold<int>(
+        0,
+        (total, item) => total + item.quantity,
+      );
     });
   }
 
@@ -4576,10 +4681,7 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
                   index: _tab,
                   children: [
                     _home(),
-                    _ClientPurchasesPage(
-                      clientId: _clientId,
-                      accent: accent,
-                    ),
+                    _ClientPurchasesPage(clientId: _clientId, accent: accent),
                     _motorcyclesPage(),
                     _ClientCartPage(
                       accent: accent,
@@ -4993,6 +5095,15 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
         const SizedBox(height: 16),
         LayoutBuilder(
           builder: (context, constraints) {
+            // La cita actual se muestra arriba. Las demás, especialmente las
+            // entregadas, permanecen disponibles en el historial para que el
+            // cliente pueda abrir de nuevo la orden y descargar su factura.
+            final currentAppointmentId = _nextAppointment?.id;
+            final historyAppointments =
+                _appointments
+                    .where((item) => item.id != currentAppointmentId)
+                    .toList()
+                  ..sort((a, b) => b.startsAt.compareTo(a.startsAt));
             final left = Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -5033,7 +5144,7 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
                 const SizedBox(height: 18),
                 const _Label('HISTORIAL DE CITAS'),
                 const SizedBox(height: 10),
-                if (_appointments.length <= 1)
+                if (historyAppointments.isEmpty)
                   Container(
                     width: double.infinity,
                     padding: const EdgeInsets.all(18),
@@ -5048,7 +5159,7 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
                     ),
                   )
                 else
-                  for (final item in _appointments.reversed.skip(1)) ...[
+                  for (final item in historyAppointments) ...[
                     _AppointmentCard(
                       item: item,
                       accent: widget.brand.accentColor,
@@ -5403,7 +5514,8 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
   String _reportMechanic(ClientAppointment appointment) {
     final reportMechanic = appointment.serviceReport.mechanicName.trim();
     if (reportMechanic.isNotEmpty) return reportMechanic;
-    if (appointment.mechanicName.trim().isNotEmpty) return appointment.mechanicName;
+    if (appointment.mechanicName.trim().isNotEmpty)
+      return appointment.mechanicName;
     if (appointment.requestedMechanicName.trim().isNotEmpty) {
       return appointment.requestedMechanicName;
     }
@@ -5477,7 +5589,12 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
                           ),
                           child: ClipRRect(
                             borderRadius: BorderRadius.circular(9),
-                            child: Image.memory(photo, width: 105, height: 82, fit: BoxFit.cover),
+                            child: Image.memory(
+                              photo,
+                              width: 105,
+                              height: 82,
+                              fit: BoxFit.cover,
+                            ),
                           ),
                         ),
                     ],
@@ -5511,10 +5628,18 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
                 _serviceLinesTable(
                   headers: const ['Trabajo realizado', 'Precio'],
                   rows: report.labor
-                      .map((labor) => [labor.description, commerceMoney(labor.priceCents)])
+                      .map(
+                        (labor) => [
+                          labor.description,
+                          commerceMoney(labor.priceCents),
+                        ],
+                      )
                       .toList(),
                 ),
-                _serviceTotal('Subtotal mano de obra', report.laborSubtotalCents),
+                _serviceTotal(
+                  'Subtotal mano de obra',
+                  report.laborSubtotalCents,
+                ),
                 const SizedBox(height: 14),
                 Container(
                   padding: const EdgeInsets.all(16),
@@ -5528,7 +5653,10 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
                       const Expanded(
                         child: Text(
                           'TOTAL A PAGAR',
-                          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17),
+                          style: TextStyle(
+                            fontWeight: FontWeight.w900,
+                            fontSize: 17,
+                          ),
                         ),
                       ),
                       Text(
@@ -5588,7 +5716,11 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
           _reportMechanic(appointment),
         ),
         if (report.mileage.trim().isNotEmpty)
-          _serviceDetailRow(Icons.speed_outlined, 'Kilometraje de ingreso', report.mileage),
+          _serviceDetailRow(
+            Icons.speed_outlined,
+            'Kilometraje de ingreso',
+            report.mileage,
+          ),
         if (report.diagnosis.trim().isNotEmpty)
           _serviceDetailRow(
             Icons.fact_check_outlined,
@@ -5611,7 +5743,11 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
     return values;
   }
 
-  Widget _serviceDetailRow(IconData icon, String label, String value) => Padding(
+  Widget _serviceDetailRow(
+    IconData icon,
+    String label,
+    String value,
+  ) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 7),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -5622,7 +5758,10 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(label, style: const TextStyle(fontSize: 12, color: Color(0xFFACB2BA))),
+              Text(
+                label,
+                style: const TextStyle(fontSize: 12, color: Color(0xFFACB2BA)),
+              ),
               const SizedBox(height: 2),
               Text(value, style: const TextStyle(fontWeight: FontWeight.w700)),
             ],
@@ -5637,7 +5776,12 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
     required List<List<String>> rows,
   }) {
     final displayRows = rows.isEmpty
-        ? [List<String>.generate(headers.length, (index) => index == 0 ? 'Sin registros' : '')]
+        ? [
+            List<String>.generate(
+              headers.length,
+              (index) => index == 0 ? 'Sin registros' : '',
+            ),
+          ]
         : rows;
     return Container(
       decoration: BoxDecoration(
@@ -5646,24 +5790,36 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
       ),
       child: Table(
         defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-        border: const TableBorder(horizontalInside: BorderSide(color: Color(0xFF343A42))),
+        border: const TableBorder(
+          horizontalInside: BorderSide(color: Color(0xFF343A42)),
+        ),
         children: [
           TableRow(
             decoration: const BoxDecoration(color: Color(0xFF282E34)),
             children: headers
-                .map((text) => Padding(
-                      padding: const EdgeInsets.all(9),
-                      child: Text(text, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
-                    ))
+                .map(
+                  (text) => Padding(
+                    padding: const EdgeInsets.all(9),
+                    child: Text(
+                      text,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                )
                 .toList(),
           ),
           ...displayRows.map(
             (row) => TableRow(
               children: row
-                  .map((text) => Padding(
-                        padding: const EdgeInsets.all(9),
-                        child: Text(text, style: const TextStyle(fontSize: 12)),
-                      ))
+                  .map(
+                    (text) => Padding(
+                      padding: const EdgeInsets.all(9),
+                      child: Text(text, style: const TextStyle(fontSize: 12)),
+                    ),
+                  )
                   .toList(),
             ),
           ),
@@ -5678,7 +5834,10 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(label, style: const TextStyle(fontWeight: FontWeight.w800)),
-        Text(commerceMoney(cents), style: const TextStyle(fontWeight: FontWeight.w900)),
+        Text(
+          commerceMoney(cents),
+          style: const TextStyle(fontWeight: FontWeight.w900),
+        ),
       ],
     ),
   );

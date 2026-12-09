@@ -164,7 +164,7 @@ class ClientAppointment {
     clientName: clientName ?? this.clientName,
     clientEmail: clientEmail ?? this.clientEmail,
     clientPhone: clientPhone ?? this.clientPhone,
-      serviceReport: serviceReport ?? this.serviceReport,
+    serviceReport: serviceReport ?? this.serviceReport,
     updatedAt: updatedAt ?? this.updatedAt,
   );
 
@@ -259,7 +259,10 @@ class ClientServiceReportLine {
 }
 
 class ClientServiceLaborLine {
-  const ClientServiceLaborLine({required this.description, this.priceCents = 0});
+  const ClientServiceLaborLine({
+    required this.description,
+    this.priceCents = 0,
+  });
 
   final String description;
   final int priceCents;
@@ -294,6 +297,7 @@ class ClientServiceReport {
   final String mechanicName;
   final List<ClientServiceReportLine> parts;
   final List<ClientServiceLaborLine> labor;
+
   /// Evidencias fotográficas cargadas por el taller y visibles al cliente.
   final List<String> photosBase64;
   final DateTime? updatedAt;
@@ -335,28 +339,35 @@ class ClientServiceReport {
     'updated_at': updatedAt?.toIso8601String(),
   };
 
-  factory ClientServiceReport.fromMap(Map<String, dynamic> map) =>
-      ClientServiceReport(
-        published: map['published'] == true,
-        mileage: map['mileage']?.toString() ?? '',
-        diagnosis: map['diagnosis']?.toString() ?? '',
-        mechanicName: map['mechanic_name']?.toString() ?? '',
-        parts: (map['parts'] as List? ?? const [])
-            .whereType<Map>()
-            .map((item) => ClientServiceReportLine.fromMap(Map<String, dynamic>.from(item)))
-            .where((item) => item.name.trim().isNotEmpty)
-            .toList(),
-        labor: (map['labor'] as List? ?? const [])
-            .whereType<Map>()
-            .map((item) => ClientServiceLaborLine.fromMap(Map<String, dynamic>.from(item)))
-            .where((item) => item.description.trim().isNotEmpty)
-            .toList(),
-        photosBase64: (map['photos_base64'] as List? ?? const [])
-            .map((item) => item.toString())
-            .where((item) => item.isNotEmpty)
-            .toList(),
-        updatedAt: DateTime.tryParse(map['updated_at']?.toString() ?? ''),
-      );
+  factory ClientServiceReport.fromMap(
+    Map<String, dynamic> map,
+  ) => ClientServiceReport(
+    published: map['published'] == true,
+    mileage: map['mileage']?.toString() ?? '',
+    diagnosis: map['diagnosis']?.toString() ?? '',
+    mechanicName: map['mechanic_name']?.toString() ?? '',
+    parts: (map['parts'] as List? ?? const [])
+        .whereType<Map>()
+        .map(
+          (item) =>
+              ClientServiceReportLine.fromMap(Map<String, dynamic>.from(item)),
+        )
+        .where((item) => item.name.trim().isNotEmpty)
+        .toList(),
+    labor: (map['labor'] as List? ?? const [])
+        .whereType<Map>()
+        .map(
+          (item) =>
+              ClientServiceLaborLine.fromMap(Map<String, dynamic>.from(item)),
+        )
+        .where((item) => item.description.trim().isNotEmpty)
+        .toList(),
+    photosBase64: (map['photos_base64'] as List? ?? const [])
+        .map((item) => item.toString())
+        .where((item) => item.isNotEmpty)
+        .toList(),
+    updatedAt: DateTime.tryParse(map['updated_at']?.toString() ?? ''),
+  );
 }
 
 class ClientServiceStore {
@@ -813,7 +824,8 @@ class ClientServiceStore {
     final trimmed = note.trim();
     if (trimmed.isEmpty) return;
     final stamp = DateTime.now();
-    final line = '[${stamp.day.toString().padLeft(2, '0')}/${stamp.month.toString().padLeft(2, '0')} ${stamp.hour.toString().padLeft(2, '0')}:${stamp.minute.toString().padLeft(2, '0')}] $trimmed';
+    final line =
+        '[${stamp.day.toString().padLeft(2, '0')}/${stamp.month.toString().padLeft(2, '0')} ${stamp.hour.toString().padLeft(2, '0')}:${stamp.minute.toString().padLeft(2, '0')}] $trimmed';
     final combined = appointment.notes.trim().isEmpty
         ? line
         : '${appointment.notes.trim()}\n$line';

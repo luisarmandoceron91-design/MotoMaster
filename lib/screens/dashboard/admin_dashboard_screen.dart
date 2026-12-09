@@ -1807,10 +1807,7 @@ class _WorkshopAgendaPanelState extends State<_WorkshopAgendaPanel> {
     _load();
     // Mantiene la agenda sincronizada aunque la cita haya sido creada desde
     // otro celular. Las finalizadas no vuelven a la agenda operativa.
-    _refreshTimer = Timer.periodic(
-      const Duration(seconds: 12),
-      (_) => _load(),
-    );
+    _refreshTimer = Timer.periodic(const Duration(seconds: 12), (_) => _load());
   }
 
   @override
@@ -1857,7 +1854,9 @@ class _WorkshopAgendaPanelState extends State<_WorkshopAgendaPanel> {
         'En proceso' => item.status == 'En proceso',
         _ => true,
       };
-      final source = '${item.clientName} ${item.motorcycleName} ${item.serviceType} ${item.clientPhone}'.toLowerCase();
+      final source =
+          '${item.clientName} ${item.motorcycleName} ${item.serviceType} ${item.clientPhone}'
+              .toLowerCase();
       return matchFilter && (query.isEmpty || source.contains(query));
     }).toList();
   }
@@ -1876,10 +1875,15 @@ class _WorkshopAgendaPanelState extends State<_WorkshopAgendaPanel> {
 
   int _count(String kind) => switch (kind) {
     'Solicitadas' => _items.where((item) => item.status == 'Solicitada').length,
-    'Aceptadas' => _items.where((item) => item.serviceStage == 'Cita aceptada').length,
+    'Aceptadas' =>
+      _items.where((item) => item.serviceStage == 'Cita aceptada').length,
     'En proceso' => _items.where((item) => item.status == 'En proceso').length,
-    'En taller' => _items.where((item) => item.serviceStage == 'Moto recibida').length,
-    _ => _allItems.where((item) => !item.isOpen || item.status == 'Completada').length,
+    'En taller' =>
+      _items.where((item) => item.serviceStage == 'Moto recibida').length,
+    _ =>
+      _allItems
+          .where((item) => !item.isOpen || item.status == 'Completada')
+          .length,
   };
 
   @override
@@ -1896,14 +1900,27 @@ class _WorkshopAgendaPanelState extends State<_WorkshopAgendaPanel> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Agenda / Citas', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900)),
-                  Text('Gestiona solicitudes y consulta el detalle de cada moto.', style: TextStyle(color: Color(0xFFADB2B9))),
+                  Text(
+                    'Agenda / Citas',
+                    style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900),
+                  ),
+                  Text(
+                    'Gestiona solicitudes y consulta el detalle de cada moto.',
+                    style: TextStyle(color: Color(0xFFADB2B9)),
+                  ),
                   SizedBox(height: 2),
-                  Text('Actualización automática · las citas atendidas pasan al historial', style: TextStyle(color: Color(0xFF7F8994), fontSize: 11)),
+                  Text(
+                    'Actualización automática · las citas atendidas pasan al historial',
+                    style: TextStyle(color: Color(0xFF7F8994), fontSize: 11),
+                  ),
                 ],
               ),
             ),
-            IconButton(onPressed: _load, tooltip: 'Actualizar agenda', icon: const Icon(Icons.refresh_rounded)),
+            IconButton(
+              onPressed: _load,
+              tooltip: 'Actualizar agenda',
+              icon: const Icon(Icons.refresh_rounded),
+            ),
           ],
         ),
         const SizedBox(height: 18),
@@ -1911,11 +1928,36 @@ class _WorkshopAgendaPanelState extends State<_WorkshopAgendaPanel> {
           spacing: 10,
           runSpacing: 10,
           children: [
-            _AgendaMetric(icon: Icons.pending_actions_rounded, color: const Color(0xFF9A55FF), value: _count('Solicitadas'), label: 'Solicitadas'),
-            _AgendaMetric(icon: Icons.check_circle_rounded, color: const Color(0xFF20C77A), value: _count('Aceptadas'), label: 'Aceptadas'),
-            _AgendaMetric(icon: Icons.build_rounded, color: const Color(0xFFFFA726), value: _count('En proceso'), label: 'En proceso'),
-            _AgendaMetric(icon: Icons.garage_rounded, color: const Color(0xFF25B9E8), value: _count('En taller'), label: 'En taller'),
-            _AgendaMetric(icon: Icons.task_alt_rounded, color: const Color(0xFFE74F78), value: _count('Finalizadas'), label: 'Finalizadas'),
+            _AgendaMetric(
+              icon: Icons.pending_actions_rounded,
+              color: const Color(0xFF9A55FF),
+              value: _count('Solicitadas'),
+              label: 'Solicitadas',
+            ),
+            _AgendaMetric(
+              icon: Icons.check_circle_rounded,
+              color: const Color(0xFF20C77A),
+              value: _count('Aceptadas'),
+              label: 'Aceptadas',
+            ),
+            _AgendaMetric(
+              icon: Icons.build_rounded,
+              color: const Color(0xFFFFA726),
+              value: _count('En proceso'),
+              label: 'En proceso',
+            ),
+            _AgendaMetric(
+              icon: Icons.garage_rounded,
+              color: const Color(0xFF25B9E8),
+              value: _count('En taller'),
+              label: 'En taller',
+            ),
+            _AgendaMetric(
+              icon: Icons.task_alt_rounded,
+              color: const Color(0xFFE74F78),
+              value: _count('Finalizadas'),
+              label: 'Finalizadas',
+            ),
           ],
         ),
         const SizedBox(height: 18),
@@ -1924,11 +1966,17 @@ class _WorkshopAgendaPanelState extends State<_WorkshopAgendaPanel> {
             final list = _agendaList();
             final detail = _agendaDetail(selected);
             if (constraints.maxWidth < 880) {
-              return Column(children: [list, const SizedBox(height: 14), detail]);
+              return Column(
+                children: [list, const SizedBox(height: 14), detail],
+              );
             }
             return Row(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [Expanded(flex: 6, child: list), const SizedBox(width: 14), Expanded(flex: 5, child: detail)],
+              children: [
+                Expanded(flex: 6, child: list),
+                const SizedBox(width: 14),
+                Expanded(flex: 5, child: detail),
+              ],
             );
           },
         ),
@@ -1942,9 +1990,15 @@ class _WorkshopAgendaPanelState extends State<_WorkshopAgendaPanel> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('Solicitudes de citas', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
+        const Text(
+          'Solicitudes de citas',
+          style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900),
+        ),
         const SizedBox(height: 3),
-        const Text('Toca una cita para revisar sus datos.', style: TextStyle(color: Color(0xFFADB2B9), fontSize: 12)),
+        const Text(
+          'Toca una cita para revisar sus datos.',
+          style: TextStyle(color: Color(0xFFADB2B9), fontSize: 12),
+        ),
         const SizedBox(height: 12),
         TextField(
           controller: _search,
@@ -1970,20 +2024,35 @@ class _WorkshopAgendaPanelState extends State<_WorkshopAgendaPanel> {
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(16),
-              borderSide: BorderSide(color: widget.brand.accentColor, width: 1.5),
+              borderSide: BorderSide(
+                color: widget.brand.accentColor,
+                width: 1.5,
+              ),
             ),
           ),
         ),
         const SizedBox(height: 10),
         DropdownButtonFormField<String>(
           value: _filter,
-          decoration: const InputDecoration(prefixIcon: Icon(Icons.filter_alt_outlined), labelText: 'Filtrar citas'),
-          items: const ['Todas', 'Solicitadas', 'Aceptadas', 'En proceso'].map((value) => DropdownMenuItem(value: value, child: Text(value))).toList(),
+          decoration: const InputDecoration(
+            prefixIcon: Icon(Icons.filter_alt_outlined),
+            labelText: 'Filtrar citas',
+          ),
+          items: const ['Todas', 'Solicitadas', 'Aceptadas', 'En proceso']
+              .map(
+                (value) => DropdownMenuItem(value: value, child: Text(value)),
+              )
+              .toList(),
           onChanged: (value) => setState(() => _filter = value ?? 'Todas'),
         ),
         const SizedBox(height: 12),
         if (_visible.isEmpty)
-          const Padding(padding: EdgeInsets.all(22), child: Center(child: Text('No hay citas que coincidan con el filtro.')))
+          const Padding(
+            padding: EdgeInsets.all(22),
+            child: Center(
+              child: Text('No hay citas que coincidan con el filtro.'),
+            ),
+          )
         else
           for (final item in _visible)
             _AgendaAppointmentCard(
@@ -1998,39 +2067,166 @@ class _WorkshopAgendaPanelState extends State<_WorkshopAgendaPanel> {
   );
 
   Widget _agendaDetail(ClientAppointment? item) {
-    if (item == null) return Container(padding: const EdgeInsets.all(26), decoration: _agendaDecoration(), child: const Text('Selecciona una cita para ver su detalle.'));
+    if (item == null)
+      return Container(
+        padding: const EdgeInsets.all(26),
+        decoration: _agendaDecoration(),
+        child: const Text('Selecciona una cita para ver su detalle.'),
+      );
     return Container(
       padding: const EdgeInsets.all(18),
-      decoration: _agendaDecoration(borderColor: widget.brand.accentColor.withValues(alpha: .48)),
+      decoration: _agendaDecoration(
+        borderColor: widget.brand.accentColor.withValues(alpha: .48),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(children: [const Expanded(child: Text('Detalle de la cita', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900))), _AgendaStatusChip(item: item)]),
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Detalle de la cita',
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
+                ),
+              ),
+              _AgendaStatusChip(item: item),
+            ],
+          ),
           const Divider(height: 24),
-          Row(children: [
-            Container(width: 102, height: 76, decoration: BoxDecoration(color: const Color(0xFF0D1420), borderRadius: BorderRadius.circular(12), border: Border.all(color: widget.brand.accentColor.withValues(alpha: .42))), child: Icon(Icons.two_wheeler_rounded, color: widget.brand.accentColor, size: 48)),
-            const SizedBox(width: 12),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(item.clientName.isEmpty ? 'Cliente registrado' : item.clientName, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
-              if (item.clientPhone.isNotEmpty) Text(item.clientPhone, style: const TextStyle(color: Color(0xFFC4C8CE))),
-              if (item.clientEmail.isNotEmpty) Text(item.clientEmail, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFC4C8CE))),
-            ])),
-          ]),
+          Row(
+            children: [
+              Container(
+                width: 102,
+                height: 76,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0D1420),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: widget.brand.accentColor.withValues(alpha: .42),
+                  ),
+                ),
+                child: Icon(
+                  Icons.two_wheeler_rounded,
+                  color: widget.brand.accentColor,
+                  size: 48,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.clientName.isEmpty
+                          ? 'Cliente registrado'
+                          : item.clientName,
+                      style: const TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    if (item.clientPhone.isNotEmpty)
+                      Text(
+                        item.clientPhone,
+                        style: const TextStyle(color: Color(0xFFC4C8CE)),
+                      ),
+                    if (item.clientEmail.isNotEmpty)
+                      Text(
+                        item.clientEmail,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Color(0xFFC4C8CE)),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: 16),
-          _AgendaDetailLine(icon: Icons.two_wheeler_outlined, label: 'Vehículo', value: _motorcyclesById[item.motorcycleId]?.displayName ?? item.motorcycleName),
-          _AgendaDetailLine(icon: Icons.confirmation_number_outlined, label: 'Placa', value: _motorcyclesById[item.motorcycleId]?.plate.isNotEmpty == true ? _motorcyclesById[item.motorcycleId]!.plate : 'Sin placa'),
-          _AgendaDetailLine(icon: Icons.palette_outlined, label: 'Color', value: _motorcyclesById[item.motorcycleId]?.color.isNotEmpty == true ? _motorcyclesById[item.motorcycleId]!.color : 'No registrado'),
-          _AgendaDetailLine(icon: Icons.event_outlined, label: 'Año', value: _motorcyclesById[item.motorcycleId]?.year.isNotEmpty == true ? _motorcyclesById[item.motorcycleId]!.year : 'No registrado'),
-          _AgendaDetailLine(icon: Icons.calendar_month_outlined, label: 'Fecha', value: _agendaDate(item.date)),
-          _AgendaDetailLine(icon: Icons.schedule_outlined, label: 'Hora', value: item.time),
-          _AgendaDetailLine(icon: Icons.build_outlined, label: 'Servicio', value: item.serviceType),
-          _AgendaDetailLine(icon: Icons.engineering_outlined, label: 'Mecánico', value: item.mechanicName.isEmpty ? 'Sin asignar' : item.mechanicName),
+          _AgendaDetailLine(
+            icon: Icons.two_wheeler_outlined,
+            label: 'Vehículo',
+            value:
+                _motorcyclesById[item.motorcycleId]?.displayName ??
+                item.motorcycleName,
+          ),
+          _AgendaDetailLine(
+            icon: Icons.confirmation_number_outlined,
+            label: 'Placa',
+            value: _motorcyclesById[item.motorcycleId]?.plate.isNotEmpty == true
+                ? _motorcyclesById[item.motorcycleId]!.plate
+                : 'Sin placa',
+          ),
+          _AgendaDetailLine(
+            icon: Icons.palette_outlined,
+            label: 'Color',
+            value: _motorcyclesById[item.motorcycleId]?.color.isNotEmpty == true
+                ? _motorcyclesById[item.motorcycleId]!.color
+                : 'No registrado',
+          ),
+          _AgendaDetailLine(
+            icon: Icons.event_outlined,
+            label: 'Año',
+            value: _motorcyclesById[item.motorcycleId]?.year.isNotEmpty == true
+                ? _motorcyclesById[item.motorcycleId]!.year
+                : 'No registrado',
+          ),
+          _AgendaDetailLine(
+            icon: Icons.calendar_month_outlined,
+            label: 'Fecha',
+            value: _agendaDate(item.date),
+          ),
+          _AgendaDetailLine(
+            icon: Icons.schedule_outlined,
+            label: 'Hora',
+            value: item.time,
+          ),
+          _AgendaDetailLine(
+            icon: Icons.build_outlined,
+            label: 'Servicio',
+            value: item.serviceType,
+          ),
+          _AgendaDetailLine(
+            icon: Icons.engineering_outlined,
+            label: 'Mecánico',
+            value: item.mechanicName.isEmpty
+                ? 'Sin asignar'
+                : item.mechanicName,
+          ),
           const SizedBox(height: 12),
-          const Text('Descripción de la falla / Motivo de la cita', style: TextStyle(fontWeight: FontWeight.w900)),
+          const Text(
+            'Descripción de la falla / Motivo de la cita',
+            style: TextStyle(fontWeight: FontWeight.w900),
+          ),
           const SizedBox(height: 5),
-          Container(width: double.infinity, padding: const EdgeInsets.all(11), decoration: BoxDecoration(color: const Color(0xFF20252D), borderRadius: BorderRadius.circular(10), border: Border.all(color: const Color(0xFF3C4350))), child: Text(item.notes.isEmpty ? 'El cliente no agregó observaciones.' : item.notes, style: const TextStyle(color: Color(0xFFC8CDD3)))),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(11),
+            decoration: BoxDecoration(
+              color: const Color(0xFF20252D),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: const Color(0xFF3C4350)),
+            ),
+            child: Text(
+              item.notes.isEmpty
+                  ? 'El cliente no agregó observaciones.'
+                  : item.notes,
+              style: const TextStyle(color: Color(0xFFC8CDD3)),
+            ),
+          ),
           const SizedBox(height: 18),
-          if (item.status == 'Solicitada') SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: () => _accept(item), icon: const Icon(Icons.check_circle_outline), label: const Text('Aceptar cita'), style: FilledButton.styleFrom(backgroundColor: const Color(0xFF20C77A), foregroundColor: Colors.black))),
+          if (item.status == 'Solicitada')
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: () => _accept(item),
+                icon: const Icon(Icons.check_circle_outline),
+                label: const Text('Aceptar cita'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFF20C77A),
+                  foregroundColor: Colors.black,
+                ),
+              ),
+            ),
           if (item.status != 'Solicitada')
             SizedBox(
               width: double.infinity,
@@ -2045,18 +2241,65 @@ class _WorkshopAgendaPanelState extends State<_WorkshopAgendaPanel> {
     );
   }
 
-  BoxDecoration _agendaDecoration({Color? borderColor}) => BoxDecoration(color: const Color(0xEE1A1D22), borderRadius: BorderRadius.circular(16), border: Border.all(color: borderColor ?? const Color(0xFF363B43)));
+  BoxDecoration _agendaDecoration({Color? borderColor}) => BoxDecoration(
+    color: const Color(0xEE1A1D22),
+    borderRadius: BorderRadius.circular(16),
+    border: Border.all(color: borderColor ?? const Color(0xFF363B43)),
+  );
 }
 
 class _AgendaMetric extends StatelessWidget {
-  const _AgendaMetric({required this.icon, required this.color, required this.value, required this.label});
-  final IconData icon; final Color color; final int value; final String label;
-  @override Widget build(BuildContext context) => Container(width: 168, padding: const EdgeInsets.all(13), decoration: BoxDecoration(color: color.withValues(alpha: .13), borderRadius: BorderRadius.circular(14), border: Border.all(color: color.withValues(alpha: .55))), child: Row(children: [Icon(icon, color: color), const SizedBox(width: 10), Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('$value', style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w900)), Text(label, style: const TextStyle(fontSize: 12))]) ]));
+  const _AgendaMetric({
+    required this.icon,
+    required this.color,
+    required this.value,
+    required this.label,
+  });
+  final IconData icon;
+  final Color color;
+  final int value;
+  final String label;
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 168,
+    padding: const EdgeInsets.all(13),
+    decoration: BoxDecoration(
+      color: color.withValues(alpha: .13),
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: color.withValues(alpha: .55)),
+    ),
+    child: Row(
+      children: [
+        Icon(icon, color: color),
+        const SizedBox(width: 10),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '$value',
+              style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w900),
+            ),
+            Text(label, style: const TextStyle(fontSize: 12)),
+          ],
+        ),
+      ],
+    ),
+  );
 }
 
 class _AgendaAppointmentCard extends StatelessWidget {
-  const _AgendaAppointmentCard({required this.item, required this.motorcycle, required this.accent, required this.selected, required this.onTap});
-  final ClientAppointment item; final ClientMotorcycle? motorcycle; final Color accent; final bool selected; final VoidCallback onTap;
+  const _AgendaAppointmentCard({
+    required this.item,
+    required this.motorcycle,
+    required this.accent,
+    required this.selected,
+    required this.onTap,
+  });
+  final ClientAppointment item;
+  final ClientMotorcycle? motorcycle;
+  final Color accent;
+  final bool selected;
+  final VoidCallback onTap;
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(bottom: 9),
@@ -2068,9 +2311,13 @@ class _AgendaAppointmentCard extends StatelessWidget {
         child: Ink(
           padding: const EdgeInsets.all(11),
           decoration: BoxDecoration(
-            color: selected ? accent.withValues(alpha: .14) : const Color(0xFF24282E),
+            color: selected
+                ? accent.withValues(alpha: .14)
+                : const Color(0xFF24282E),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: selected ? accent : const Color(0xFF3A4048)),
+            border: Border.all(
+              color: selected ? accent : const Color(0xFF3A4048),
+            ),
           ),
           child: Row(
             children: [
@@ -2083,10 +2330,38 @@ class _AgendaAppointmentCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(item.clientName.isEmpty ? 'Cliente registrado' : item.clientName, style: const TextStyle(fontWeight: FontWeight.w900)),
-                    Text('${motorcycle?.displayName ?? item.motorcycleName}  |  Placa: ${motorcycle?.plate.isNotEmpty == true ? motorcycle!.plate : 'Sin placa'}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFC4C8CE), fontSize: 12)),
-                    Text('Falla: ${item.notes.isEmpty ? item.serviceType : item.notes}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFD6DAE0), fontSize: 12)),
-                    Text('${_agendaDate(item.date)} · ${item.time}', style: TextStyle(color: accent, fontSize: 12, fontWeight: FontWeight.w700)),
+                    Text(
+                      item.clientName.isEmpty
+                          ? 'Cliente registrado'
+                          : item.clientName,
+                      style: const TextStyle(fontWeight: FontWeight.w900),
+                    ),
+                    Text(
+                      '${motorcycle?.displayName ?? item.motorcycleName}  |  Placa: ${motorcycle?.plate.isNotEmpty == true ? motorcycle!.plate : 'Sin placa'}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Color(0xFFC4C8CE),
+                        fontSize: 12,
+                      ),
+                    ),
+                    Text(
+                      'Falla: ${item.notes.isEmpty ? item.serviceType : item.notes}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Color(0xFFD6DAE0),
+                        fontSize: 12,
+                      ),
+                    ),
+                    Text(
+                      '${_agendaDate(item.date)} · ${item.time}',
+                      style: TextStyle(
+                        color: accent,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -2101,44 +2376,138 @@ class _AgendaAppointmentCard extends StatelessWidget {
 }
 
 class _AgendaStatusChip extends StatelessWidget {
-  const _AgendaStatusChip({required this.item}); final ClientAppointment item;
-  @override Widget build(BuildContext context) { final color = item.status == 'Solicitada' ? const Color(0xFFFFB020) : item.status == 'En proceso' ? const Color(0xFF46A6FF) : const Color(0xFF20C77A); final label = item.status == 'Solicitada' ? 'Solicitada' : item.status == 'En proceso' ? 'En proceso' : 'Aceptada'; return Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6), decoration: BoxDecoration(color: color.withValues(alpha: .18), borderRadius: BorderRadius.circular(20)), child: Text(label, style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w900))); }
+  const _AgendaStatusChip({required this.item});
+  final ClientAppointment item;
+  @override
+  Widget build(BuildContext context) {
+    final color = item.status == 'Solicitada'
+        ? const Color(0xFFFFB020)
+        : item.status == 'En proceso'
+        ? const Color(0xFF46A6FF)
+        : const Color(0xFF20C77A);
+    final label = item.status == 'Solicitada'
+        ? 'Solicitada'
+        : item.status == 'En proceso'
+        ? 'En proceso'
+        : 'Aceptada';
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: .18),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: color,
+          fontSize: 11,
+          fontWeight: FontWeight.w900,
+        ),
+      ),
+    );
+  }
 }
 
 class _AgendaDetailLine extends StatelessWidget {
-  const _AgendaDetailLine({required this.icon, required this.label, required this.value}); final IconData icon; final String label; final String value;
-  @override Widget build(BuildContext context) => Padding(padding: const EdgeInsets.only(bottom: 8), child: Row(children: [const SizedBox(width: 0), Icon(icon, size: 18, color: Color(0xFFB7BDC5)), const SizedBox(width: 8), Text('$label: ', style: const TextStyle(fontWeight: FontWeight.w800)), Expanded(child: Text(value, overflow: TextOverflow.ellipsis))]));
+  const _AgendaDetailLine({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
+  final IconData icon;
+  final String label;
+  final String value;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Row(
+      children: [
+        const SizedBox(width: 0),
+        Icon(icon, size: 18, color: Color(0xFFB7BDC5)),
+        const SizedBox(width: 8),
+        Text('$label: ', style: const TextStyle(fontWeight: FontWeight.w800)),
+        Expanded(child: Text(value, overflow: TextOverflow.ellipsis)),
+      ],
+    ),
+  );
 }
 
-String _agendaDate(DateTime date) => '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
+String _agendaDate(DateTime date) =>
+    '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
+
+int _moneyValue(String value) =>
+    int.tryParse(value.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+
+String _moneyInput(int value) {
+  final raw = value.toString();
+  final buffer = StringBuffer();
+  for (var index = 0; index < raw.length; index++) {
+    if (index > 0 && (raw.length - index) % 3 == 0) buffer.write('.');
+    buffer.write(raw[index]);
+  }
+  return buffer.toString();
+}
+
+class _MoneyThousandsFormatter extends TextInputFormatter {
+  const _MoneyThousandsFormatter();
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final digits = newValue.text.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.isEmpty) return const TextEditingValue();
+    final formatted = _moneyInput(int.tryParse(digits) ?? 0);
+    return TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(offset: formatted.length),
+    );
+  }
+}
 
 class _ServicePartDraft {
-  _ServicePartDraft({String name = '', String brand = '', int quantity = 1, int price = 0})
-      : name = TextEditingController(text: name),
-        brand = TextEditingController(text: brand),
-        quantity = TextEditingController(text: '$quantity'),
-        price = TextEditingController(text: '$price');
+  _ServicePartDraft({
+    String name = '',
+    String brand = '',
+    int quantity = 1,
+    int price = 0,
+  }) : name = TextEditingController(text: name),
+       brand = TextEditingController(text: brand),
+       quantity = TextEditingController(text: '$quantity'),
+       price = TextEditingController(text: _moneyInput(price));
   final TextEditingController name;
   final TextEditingController brand;
   final TextEditingController quantity;
   final TextEditingController price;
   ClientServiceReportLine toLine() => ClientServiceReportLine(
-        name: name.text.trim(),
-        brand: brand.text.trim(),
-        quantity: int.tryParse(quantity.text.trim()) ?? 1,
-        unitPriceCents: (int.tryParse(price.text.trim()) ?? 0) * 100,
-      );
-  void dispose() { name.dispose(); brand.dispose(); quantity.dispose(); price.dispose(); }
+    name: name.text.trim(),
+    brand: brand.text.trim(),
+    quantity: int.tryParse(quantity.text.trim()) ?? 1,
+    unitPriceCents: _moneyValue(price.text) * 100,
+  );
+  void dispose() {
+    name.dispose();
+    brand.dispose();
+    quantity.dispose();
+    price.dispose();
+  }
 }
 
 class _ServiceLaborDraft {
   _ServiceLaborDraft({String description = '', int price = 0})
-      : description = TextEditingController(text: description),
-        price = TextEditingController(text: '$price');
+    : description = TextEditingController(text: description),
+      price = TextEditingController(text: _moneyInput(price));
   final TextEditingController description;
   final TextEditingController price;
-  ClientServiceLaborLine toLine() => ClientServiceLaborLine(description: description.text.trim(), priceCents: (int.tryParse(price.text.trim()) ?? 0) * 100);
-  void dispose() { description.dispose(); price.dispose(); }
+  ClientServiceLaborLine toLine() => ClientServiceLaborLine(
+    description: description.text.trim(),
+    priceCents: _moneyValue(price.text) * 100,
+  );
+  void dispose() {
+    description.dispose();
+    price.dispose();
+  }
 }
 
 class _WorkshopServicePanel extends StatefulWidget {
@@ -2183,9 +2552,13 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
           .where((item) => item.isOpen)
           .toList(growable: false);
       _mechanics = results[1] as List<WorkshopMechanic>;
-      _selectedServiceId ??= _appointments.isEmpty ? null : _appointments.first.id;
+      _selectedServiceId ??= _appointments.isEmpty
+          ? null
+          : _appointments.first.id;
       if (!_appointments.any((item) => item.id == _selectedServiceId)) {
-        _selectedServiceId = _appointments.isEmpty ? null : _appointments.first.id;
+        _selectedServiceId = _appointments.isEmpty
+            ? null
+            : _appointments.first.id;
       }
     });
   }
@@ -2244,7 +2617,10 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
     final diagnosis = TextEditingController(text: report.diagnosis);
     final parts = TextEditingController(
       text: report.parts
-          .map((item) => '${item.name} | ${item.brand} | ${item.quantity} | ${item.unitPriceCents ~/ 100}')
+          .map(
+            (item) =>
+                '${item.name} | ${item.brand} | ${item.quantity} | ${item.unitPriceCents ~/ 100}',
+          )
           .join('\n'),
     );
     final labor = TextEditingController(
@@ -2279,21 +2655,54 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
                   child: Text(
                     'Orden ${appointment.id.isEmpty ? 'sin número' : appointment.id.substring(0, appointment.id.length < 8 ? appointment.id.length : 8).toUpperCase()} · '
                     '${appointment.motorcycleName}\nEl cliente verá estos datos en tiempo real y podrá descargar la factura.',
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),
-                const Text('Información del servicio', style: TextStyle(fontWeight: FontWeight.w900)),
+                const Text(
+                  'Información del servicio',
+                  style: TextStyle(fontWeight: FontWeight.w900),
+                ),
                 const SizedBox(height: 8),
-                TextField(controller: mileage, decoration: const InputDecoration(prefixIcon: Icon(Icons.speed_outlined), labelText: 'Kilometraje de ingreso')),
+                TextField(
+                  controller: mileage,
+                  decoration: const InputDecoration(
+                    prefixIcon: Icon(Icons.speed_outlined),
+                    labelText: 'Kilometraje de ingreso',
+                  ),
+                ),
                 const SizedBox(height: 10),
-                TextField(controller: mechanic, decoration: const InputDecoration(prefixIcon: Icon(Icons.engineering_outlined), labelText: 'Mecánico que atendió *')),
+                TextField(
+                  controller: mechanic,
+                  decoration: const InputDecoration(
+                    prefixIcon: Icon(Icons.engineering_outlined),
+                    labelText: 'Mecánico que atendió *',
+                  ),
+                ),
                 const SizedBox(height: 10),
-                TextField(controller: diagnosis, minLines: 2, maxLines: 4, decoration: const InputDecoration(prefixIcon: Icon(Icons.description_outlined), labelText: 'Diagnóstico, daños o novedades *', alignLabelWithHint: true)),
+                TextField(
+                  controller: diagnosis,
+                  minLines: 2,
+                  maxLines: 4,
+                  decoration: const InputDecoration(
+                    prefixIcon: Icon(Icons.description_outlined),
+                    labelText: 'Diagnóstico, daños o novedades *',
+                    alignLabelWithHint: true,
+                  ),
+                ),
                 const SizedBox(height: 10),
-                const Text('Repuestos instalados', style: TextStyle(fontWeight: FontWeight.w900)),
+                const Text(
+                  'Repuestos instalados',
+                  style: TextStyle(fontWeight: FontWeight.w900),
+                ),
                 const SizedBox(height: 4),
-                const Text('Una línea por repuesto: nombre | marca | cantidad | precio unitario', style: TextStyle(color: Color(0xFFAAB0B8), fontSize: 11)),
+                const Text(
+                  'Una línea por repuesto: nombre | marca | cantidad | precio unitario',
+                  style: TextStyle(color: Color(0xFFAAB0B8), fontSize: 11),
+                ),
                 const SizedBox(height: 7),
                 TextField(
                   controller: parts,
@@ -2301,14 +2710,21 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
                   maxLines: 7,
                   decoration: const InputDecoration(
                     labelText: 'Repuestos instalados',
-                    hintText: 'Nombre | Marca | Cantidad | Precio\nEj. Aceite de motor | Motul | 1 | 45000',
+                    hintText:
+                        'Nombre | Marca | Cantidad | Precio\nEj. Aceite de motor | Motul | 1 | 45000',
                     alignLabelWithHint: true,
                   ),
                 ),
                 const SizedBox(height: 10),
-                const Text('Mano de obra', style: TextStyle(fontWeight: FontWeight.w900)),
+                const Text(
+                  'Mano de obra',
+                  style: TextStyle(fontWeight: FontWeight.w900),
+                ),
                 const SizedBox(height: 4),
-                const Text('Una línea por trabajo: descripción | precio', style: TextStyle(color: Color(0xFFAAB0B8), fontSize: 11)),
+                const Text(
+                  'Una línea por trabajo: descripción | precio',
+                  style: TextStyle(color: Color(0xFFAAB0B8), fontSize: 11),
+                ),
                 const SizedBox(height: 7),
                 TextField(
                   controller: labor,
@@ -2316,7 +2732,8 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
                   maxLines: 6,
                   decoration: const InputDecoration(
                     labelText: 'Mano de obra',
-                    hintText: 'Trabajo realizado | Precio\nEj. Cambio de aceite | 20000',
+                    hintText:
+                        'Trabajo realizado | Precio\nEj. Cambio de aceite | 20000',
                     alignLabelWithHint: true,
                   ),
                 ),
@@ -2333,7 +2750,10 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
           FilledButton.icon(
             onPressed: () => Navigator.pop(context, true),
             icon: const Icon(Icons.publish_outlined),
@@ -2345,9 +2765,19 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
     if (shouldPublish == true) {
       if (mechanic.text.trim().isEmpty || diagnosis.text.trim().isEmpty) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Completa el mecánico y el diagnóstico antes de publicar la orden.')));
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Completa el mecánico y el diagnóstico antes de publicar la orden.',
+              ),
+            ),
+          );
         }
-        mileage.dispose(); mechanic.dispose(); diagnosis.dispose(); parts.dispose(); labor.dispose();
+        mileage.dispose();
+        mechanic.dispose();
+        diagnosis.dispose();
+        parts.dispose();
+        labor.dispose();
         return false;
       }
       try {
@@ -2361,42 +2791,111 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
         );
         await _store.saveServiceReport(appointment, updated);
         await _load();
-        mileage.dispose(); mechanic.dispose(); diagnosis.dispose(); parts.dispose(); labor.dispose();
+        mileage.dispose();
+        mechanic.dispose();
+        diagnosis.dispose();
+        parts.dispose();
+        labor.dispose();
         return true;
       } on AppointmentPersistenceException {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No se pudo publicar la orden. Inténtalo de nuevo.')));
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'No se pudo publicar la orden. Inténtalo de nuevo.',
+              ),
+            ),
+          );
         }
       }
     }
-    mileage.dispose(); mechanic.dispose(); diagnosis.dispose(); parts.dispose(); labor.dispose();
+    mileage.dispose();
+    mechanic.dispose();
+    diagnosis.dispose();
+    parts.dispose();
+    labor.dispose();
     return false;
   }
 
   Future<bool> _editServiceReport(ClientAppointment appointment) async {
     final report = appointment.serviceReport;
-    final mechanic = TextEditingController(text: report.mechanicName.isNotEmpty ? report.mechanicName : appointment.mechanicName);
+    final mechanic = TextEditingController(
+      text: report.mechanicName.isNotEmpty
+          ? report.mechanicName
+          : appointment.mechanicName,
+    );
     final mileage = TextEditingController(text: report.mileage);
     final diagnosis = TextEditingController(text: report.diagnosis);
-    final partRows = report.parts.map((item) => _ServicePartDraft(name: item.name, brand: item.brand, quantity: item.quantity, price: item.unitPriceCents ~/ 100)).toList();
-    final laborRows = report.labor.map((item) => _ServiceLaborDraft(description: item.description, price: item.priceCents ~/ 100)).toList();
+    final partRows = report.parts
+        .map(
+          (item) => _ServicePartDraft(
+            name: item.name,
+            brand: item.brand,
+            quantity: item.quantity,
+            price: item.unitPriceCents ~/ 100,
+          ),
+        )
+        .toList();
+    final laborRows = report.labor
+        .map(
+          (item) => _ServiceLaborDraft(
+            description: item.description,
+            price: item.priceCents ~/ 100,
+          ),
+        )
+        .toList();
     if (partRows.isEmpty) partRows.add(_ServicePartDraft());
     if (laborRows.isEmpty) laborRows.add(_ServiceLaborDraft());
     final photos = <Uint8List>[];
     for (final value in report.photosBase64) {
-      try { photos.add(base64Decode(value)); } catch (_) {}
+      try {
+        photos.add(base64Decode(value));
+      } catch (_) {}
     }
     final saved = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) {
-          final cleanParts = partRows.map((row) => row.toLine()).where((row) => row.name.isNotEmpty).toList();
-          final cleanLabor = laborRows.map((row) => row.toLine()).where((row) => row.description.isNotEmpty).toList();
-          final partsTotal = cleanParts.fold<int>(0, (sum, row) => sum + row.subtotalCents);
-          final laborTotal = cleanLabor.fold<int>(0, (sum, row) => sum + row.priceCents);
+          final cleanParts = partRows
+              .map((row) => row.toLine())
+              .where((row) => row.name.isNotEmpty)
+              .toList();
+          final cleanLabor = laborRows
+              .map((row) => row.toLine())
+              .where((row) => row.description.isNotEmpty)
+              .toList();
+          final partsTotal = cleanParts.fold<int>(
+            0,
+            (sum, row) => sum + row.subtotalCents,
+          );
+          final laborTotal = cleanLabor.fold<int>(
+            0,
+            (sum, row) => sum + row.priceCents,
+          );
           final total = partsTotal + laborTotal;
-          Widget tableField(TextEditingController controller, {TextInputType keyboard = TextInputType.text, TextAlign align = TextAlign.left}) => TextField(controller: controller, keyboardType: keyboard, textAlign: align, style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w600), cursorColor: const Color(0xFF124F91), onChanged: (_) => setDialogState(() {}), decoration: const InputDecoration(isDense: true, border: InputBorder.none, contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 8)));
+          Widget tableField(
+            TextEditingController controller, {
+            TextInputType keyboard = TextInputType.text,
+            TextAlign align = TextAlign.left,
+            bool money = false,
+          }) => TextField(
+            controller: controller,
+            keyboardType: keyboard,
+            textAlign: align,
+            inputFormatters: money ? const [_MoneyThousandsFormatter()] : null,
+            style: const TextStyle(
+              color: Colors.black,
+              fontWeight: FontWeight.w600,
+            ),
+            cursorColor: const Color(0xFF124F91),
+            onChanged: (_) => setDialogState(() {}),
+            decoration: const InputDecoration(
+              isDense: true,
+              border: InputBorder.none,
+              contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+            ),
+          );
           Future<void> addPhotos(ImageSource? source) async {
             if (source != null) {
               // En móvil abre la cámara nativa. No reducimos la calidad ni
@@ -2404,88 +2903,621 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
               final picked = await ImagePicker().pickImage(source: source);
               if (picked != null) photos.add(await picked.readAsBytes());
             } else {
-              final picked = await FilePicker.platform.pickFiles(type: FileType.image, allowMultiple: true, withData: true);
+              final picked = await FilePicker.platform.pickFiles(
+                type: FileType.image,
+                allowMultiple: true,
+                withData: true,
+              );
               for (final file in picked?.files ?? const <PlatformFile>[]) {
                 if (file.bytes != null) photos.add(file.bytes!);
               }
             }
             setDialogState(() {});
           }
+
           return Dialog(
             backgroundColor: const Color(0xFF0C2445),
-            insetPadding: const EdgeInsets.symmetric(horizontal: 28, vertical: 18),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            insetPadding: const EdgeInsets.symmetric(
+              horizontal: 28,
+              vertical: 18,
+            ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+            ),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 1240, maxHeight: 830),
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(24),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(children: [
-                    const Icon(Icons.two_wheeler_rounded, size: 46, color: Colors.white),
-                    const SizedBox(width: 14),
-                    const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Orden detallada del servicio', style: TextStyle(fontSize: 29, fontWeight: FontWeight.w900)), SizedBox(height: 3), Text('El cliente verá esta información en tiempo real y podrá descargar la factura.', style: TextStyle(color: Color(0xFFD2E0F5), fontSize: 14))])),
-                    Container(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10), decoration: BoxDecoration(color: const Color(0xFF1976D2), borderRadius: BorderRadius.circular(25), border: Border.all(color: Colors.white54)), child: Text('Orden N.º ${appointment.id.isEmpty ? 'NUEVA' : appointment.id.substring(0, appointment.id.length < 8 ? appointment.id.length : 8).toUpperCase()}', style: const TextStyle(fontWeight: FontWeight.w900))),
-                  ]),
-                  const SizedBox(height: 18),
-                  Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: const Color(0xFF0B1C34), borderRadius: BorderRadius.circular(13), border: Border.all(color: const Color(0xFF7CC0FF))), child: Column(children: [
-                    Row(children: [const Expanded(child: Text('Mecánico que atendió', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900))), Expanded(flex: 2, child: TextField(controller: mechanic, decoration: const InputDecoration(prefixIcon: Icon(Icons.engineering_outlined), hintText: 'Nombre del mecánico')))]),
-                    const SizedBox(height: 10),
-                    Row(children: [Expanded(child: TextField(controller: mileage, keyboardType: TextInputType.number, decoration: const InputDecoration(prefixIcon: Icon(Icons.speed_outlined), labelText: 'Kilometraje de ingreso'))), const SizedBox(width: 10), Expanded(flex: 2, child: TextField(controller: diagnosis, minLines: 1, maxLines: 3, decoration: const InputDecoration(prefixIcon: Icon(Icons.description_outlined), labelText: 'Diagnóstico, daños o novedades')))]),
-                  ])),
-                  const SizedBox(height: 16),
-                  Container(decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFF74B7F6))), child: Column(children: [
-                    Container(width: double.infinity, padding: const EdgeInsets.all(13), decoration: const BoxDecoration(color: Color(0xFF145AA2), borderRadius: BorderRadius.vertical(top: Radius.circular(11))), child: const Text('⚙  Repuesto(s) cambiado(s)', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900))),
-                    Table(columnWidths: const {0: FlexColumnWidth(3), 1: FlexColumnWidth(1.3), 2: FlexColumnWidth(1), 3: FlexColumnWidth(1.5), 4: FlexColumnWidth(1.5), 5: FixedColumnWidth(46)}, border: TableBorder.all(color: const Color(0xFF8EA3B9)), children: [
-                      TableRow(decoration: const BoxDecoration(color: Color(0xFF2373BE)), children: const [Padding(padding: EdgeInsets.all(9), child: Text('Repuesto', style: TextStyle(fontWeight: FontWeight.w900))), Padding(padding: EdgeInsets.all(9), child: Text('Marca', style: TextStyle(fontWeight: FontWeight.w900))), Padding(padding: EdgeInsets.all(9), child: Text('Cantidad', style: TextStyle(fontWeight: FontWeight.w900))), Padding(padding: EdgeInsets.all(9), child: Text('Valor unitario', style: TextStyle(fontWeight: FontWeight.w900))), Padding(padding: EdgeInsets.all(9), child: Text('Subtotal', style: TextStyle(fontWeight: FontWeight.w900))), SizedBox()]),
-                      for (final row in partRows) TableRow(children: [tableField(row.name), tableField(row.brand), tableField(row.quantity, keyboard: TextInputType.number, align: TextAlign.center), tableField(row.price, keyboard: TextInputType.number, align: TextAlign.right), Padding(padding: const EdgeInsets.all(9), child: Text(commerceMoney(row.toLine().subtotalCents), textAlign: TextAlign.right, style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w900))), IconButton(onPressed: partRows.length == 1 ? null : () => setDialogState(() { row.dispose(); partRows.remove(row); }), icon: const Icon(Icons.delete_outline, color: Color(0xFFE53935)))]),
-                    ]),
-                    Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: () => setDialogState(() => partRows.add(_ServicePartDraft())), icon: const Icon(Icons.add_circle_outline), label: const Text('Agregar repuesto'))),
-                  ])),
-                  const SizedBox(height: 16),
-                  Container(padding: const EdgeInsets.all(15), decoration: BoxDecoration(color: const Color(0xFF103B6A), borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFF6DB6FF))), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Expanded(flex: 2, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('📷  Fotos del servicio', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)), SizedBox(height: 7), Text('Toma o sube evidencias del trabajo realizado. Serán visibles para el cliente.', style: TextStyle(color: Color(0xFFD7E8FA)))])),
-                    Expanded(flex: 4, child: Wrap(spacing: 10, runSpacing: 10, children: [
-                      for (var index = 0; index < photos.length; index++)
-                        Stack(children: [
-                          ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.memory(photos[index], width: 112, height: 86, fit: BoxFit.cover)),
-                          Positioned(top: 2, right: 2, child: CircleAvatar(radius: 14, backgroundColor: const Color(0xFFE53935), child: IconButton(padding: EdgeInsets.zero, iconSize: 16, color: Colors.white, onPressed: () => setDialogState(() => photos.removeAt(index)), icon: const Icon(Icons.delete_outline)))),
-                        ]),
-                      OutlinedButton.icon(onPressed: () => addPhotos(ImageSource.camera), icon: const Icon(Icons.camera_alt_outlined), label: const Text('Tomar foto')),
-                      OutlinedButton.icon(onPressed: () => addPhotos(null), icon: const Icon(Icons.upload_file_outlined), label: const Text('Subir imágenes')),
-                    ])),
-                  ])),
-                  const SizedBox(height: 16),
-                  Container(decoration: BoxDecoration(color: const Color(0xFF102B50), borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFF75B6F4))), child: Column(children: [
-                    Padding(padding: const EdgeInsets.all(13), child: Row(children: [const Icon(Icons.handyman_outlined), const SizedBox(width: 9), const Expanded(child: Text('Mano de obra', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900))), TextButton.icon(onPressed: () => setDialogState(() => laborRows.add(_ServiceLaborDraft())), icon: const Icon(Icons.add), label: const Text('Agregar trabajo'))])),
-                    for (final row in laborRows) Padding(padding: const EdgeInsets.fromLTRB(13, 0, 13, 8), child: Row(children: [Expanded(child: TextField(controller: row.description, onChanged: (_) => setDialogState(() {}), decoration: const InputDecoration(hintText: 'Trabajo realizado'))), const SizedBox(width: 10), SizedBox(width: 160, child: TextField(controller: row.price, keyboardType: TextInputType.number, textAlign: TextAlign.right, onChanged: (_) => setDialogState(() {}), decoration: const InputDecoration(prefixText: '\$ ', hintText: 'Valor'))), IconButton(onPressed: laborRows.length == 1 ? null : () => setDialogState(() { row.dispose(); laborRows.remove(row); }), icon: const Icon(Icons.delete_outline, color: Color(0xFFE53935)))])),
-                  ])),
-                  const SizedBox(height: 16),
-                  Container(width: double.infinity, padding: const EdgeInsets.all(17), decoration: BoxDecoration(color: const Color(0xFF0B2446), borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFF75B6F4))), child: Row(children: [const Icon(Icons.paid_rounded, color: Color(0xFFFFD24B), size: 30), const SizedBox(width: 11), const Expanded(child: Text('Valor total a pagar', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900))), Column(crossAxisAlignment: CrossAxisAlignment.end, children: [Text('Repuestos ${commerceMoney(partsTotal)} · Mano de obra ${commerceMoney(laborTotal)}', style: const TextStyle(color: Color(0xFFC8DCF4), fontSize: 11)), const SizedBox(height: 3), Container(padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8), decoration: BoxDecoration(color: const Color(0xFF14BA56), borderRadius: BorderRadius.circular(9)), child: Text(commerceMoney(total), style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900)))])])),
-                  const SizedBox(height: 20),
-                  Row(mainAxisAlignment: MainAxisAlignment.end, children: [TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancelar')), const SizedBox(width: 10), FilledButton.icon(onPressed: () => Navigator.pop(dialogContext, true), icon: const Icon(Icons.publish_rounded), label: const Text('Publicar para el cliente'))]),
-                ]),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.two_wheeler_rounded,
+                          size: 46,
+                          color: Colors.white,
+                        ),
+                        const SizedBox(width: 14),
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Orden detallada del servicio',
+                                style: TextStyle(
+                                  fontSize: 29,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                              SizedBox(height: 3),
+                              Text(
+                                'El cliente verá esta información en tiempo real y podrá descargar la factura.',
+                                style: TextStyle(
+                                  color: Color(0xFFD2E0F5),
+                                  fontSize: 14,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF1976D2),
+                            borderRadius: BorderRadius.circular(25),
+                            border: Border.all(color: Colors.white54),
+                          ),
+                          child: Text(
+                            'Orden N.º ${appointment.id.isEmpty ? 'NUEVA' : appointment.id.substring(0, appointment.id.length < 8 ? appointment.id.length : 8).toUpperCase()}',
+                            style: const TextStyle(fontWeight: FontWeight.w900),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 18),
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF0B1C34),
+                        borderRadius: BorderRadius.circular(13),
+                        border: Border.all(color: const Color(0xFF7CC0FF)),
+                      ),
+                      child: Column(
+                        children: [
+                          Row(
+                            children: [
+                              const Expanded(
+                                child: Text(
+                                  'Mecánico que atendió',
+                                  style: TextStyle(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                              ),
+                              Expanded(
+                                flex: 2,
+                                child: TextField(
+                                  controller: mechanic,
+                                  decoration: const InputDecoration(
+                                    prefixIcon: Icon(
+                                      Icons.engineering_outlined,
+                                    ),
+                                    hintText: 'Nombre del mecánico',
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: TextField(
+                                  controller: mileage,
+                                  keyboardType: TextInputType.number,
+                                  decoration: const InputDecoration(
+                                    prefixIcon: Icon(Icons.speed_outlined),
+                                    labelText: 'Kilometraje de ingreso',
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                flex: 2,
+                                child: TextField(
+                                  controller: diagnosis,
+                                  minLines: 1,
+                                  maxLines: 3,
+                                  decoration: const InputDecoration(
+                                    prefixIcon: Icon(
+                                      Icons.description_outlined,
+                                    ),
+                                    labelText: 'Diagnóstico, daños o novedades',
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Container(
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFF74B7F6)),
+                      ),
+                      child: Column(
+                        children: [
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(13),
+                            decoration: const BoxDecoration(
+                              color: Color(0xFF145AA2),
+                              borderRadius: BorderRadius.vertical(
+                                top: Radius.circular(11),
+                              ),
+                            ),
+                            child: const Text(
+                              '⚙  Repuesto(s) cambiado(s)',
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                          ),
+                          Table(
+                            columnWidths: const {
+                              0: FlexColumnWidth(3),
+                              1: FlexColumnWidth(1.3),
+                              2: FlexColumnWidth(1),
+                              3: FlexColumnWidth(1.5),
+                              4: FlexColumnWidth(1.5),
+                              5: FixedColumnWidth(46),
+                            },
+                            border: TableBorder.all(
+                              color: const Color(0xFF8EA3B9),
+                            ),
+                            children: [
+                              TableRow(
+                                decoration: const BoxDecoration(
+                                  color: Color(0xFF2373BE),
+                                ),
+                                children: const [
+                                  Padding(
+                                    padding: EdgeInsets.all(9),
+                                    child: Text(
+                                      'Repuesto',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w900,
+                                      ),
+                                    ),
+                                  ),
+                                  Padding(
+                                    padding: EdgeInsets.all(9),
+                                    child: Text(
+                                      'Marca',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w900,
+                                      ),
+                                    ),
+                                  ),
+                                  Padding(
+                                    padding: EdgeInsets.all(9),
+                                    child: Text(
+                                      'Cantidad',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w900,
+                                      ),
+                                    ),
+                                  ),
+                                  Padding(
+                                    padding: EdgeInsets.all(9),
+                                    child: Text(
+                                      'Valor unitario',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w900,
+                                      ),
+                                    ),
+                                  ),
+                                  Padding(
+                                    padding: EdgeInsets.all(9),
+                                    child: Text(
+                                      'Subtotal',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w900,
+                                      ),
+                                    ),
+                                  ),
+                                  SizedBox(),
+                                ],
+                              ),
+                              for (final row in partRows)
+                                TableRow(
+                                  children: [
+                                    tableField(row.name),
+                                    tableField(row.brand),
+                                    tableField(
+                                      row.quantity,
+                                      keyboard: TextInputType.number,
+                                      align: TextAlign.center,
+                                    ),
+                                    tableField(
+                                      row.price,
+                                      keyboard: TextInputType.number,
+                                      align: TextAlign.right,
+                                      money: true,
+                                    ),
+                                    Padding(
+                                      padding: const EdgeInsets.all(9),
+                                      child: Text(
+                                        commerceMoney(
+                                          row.toLine().subtotalCents,
+                                        ),
+                                        textAlign: TextAlign.right,
+                                        style: const TextStyle(
+                                          color: Colors.black,
+                                          fontWeight: FontWeight.w900,
+                                        ),
+                                      ),
+                                    ),
+                                    IconButton(
+                                      onPressed: partRows.length == 1
+                                          ? null
+                                          : () => setDialogState(() {
+                                              row.dispose();
+                                              partRows.remove(row);
+                                            }),
+                                      icon: const Icon(
+                                        Icons.delete_outline,
+                                        color: Color(0xFFE53935),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                            ],
+                          ),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: TextButton.icon(
+                              onPressed: () => setDialogState(
+                                () => partRows.add(_ServicePartDraft()),
+                              ),
+                              icon: const Icon(Icons.add_circle_outline),
+                              label: const Text('Agregar repuesto'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Container(
+                      padding: const EdgeInsets.all(15),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF103B6A),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFF6DB6FF)),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Expanded(
+                            flex: 2,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '📷  Fotos del servicio',
+                                  style: TextStyle(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                                SizedBox(height: 7),
+                                Text(
+                                  'Toma o sube evidencias del trabajo realizado. Serán visibles para el cliente.',
+                                  style: TextStyle(color: Color(0xFFD7E8FA)),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Expanded(
+                            flex: 4,
+                            child: Wrap(
+                              spacing: 10,
+                              runSpacing: 10,
+                              children: [
+                                for (
+                                  var index = 0;
+                                  index < photos.length;
+                                  index++
+                                )
+                                  Stack(
+                                    children: [
+                                      ClipRRect(
+                                        borderRadius: BorderRadius.circular(8),
+                                        child: Image.memory(
+                                          photos[index],
+                                          width: 112,
+                                          height: 86,
+                                          fit: BoxFit.cover,
+                                        ),
+                                      ),
+                                      Positioned(
+                                        top: 2,
+                                        right: 2,
+                                        child: CircleAvatar(
+                                          radius: 14,
+                                          backgroundColor: const Color(
+                                            0xFFE53935,
+                                          ),
+                                          child: IconButton(
+                                            padding: EdgeInsets.zero,
+                                            iconSize: 16,
+                                            color: Colors.white,
+                                            onPressed: () => setDialogState(
+                                              () => photos.removeAt(index),
+                                            ),
+                                            icon: const Icon(
+                                              Icons.delete_outline,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                OutlinedButton.icon(
+                                  onPressed: () =>
+                                      addPhotos(ImageSource.camera),
+                                  icon: const Icon(Icons.camera_alt_outlined),
+                                  label: const Text('Tomar foto'),
+                                ),
+                                OutlinedButton.icon(
+                                  onPressed: () => addPhotos(null),
+                                  icon: const Icon(Icons.upload_file_outlined),
+                                  label: const Text('Subir imágenes'),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Container(
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF102B50),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFF75B6F4)),
+                      ),
+                      child: Column(
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.all(13),
+                            child: Row(
+                              children: [
+                                const Icon(Icons.handyman_outlined),
+                                const SizedBox(width: 9),
+                                const Expanded(
+                                  child: Text(
+                                    'Mano de obra',
+                                    style: TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w900,
+                                    ),
+                                  ),
+                                ),
+                                TextButton.icon(
+                                  onPressed: () => setDialogState(
+                                    () => laborRows.add(_ServiceLaborDraft()),
+                                  ),
+                                  icon: const Icon(Icons.add),
+                                  label: const Text('Agregar trabajo'),
+                                ),
+                              ],
+                            ),
+                          ),
+                          for (final row in laborRows)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(13, 0, 13, 8),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: TextField(
+                                      controller: row.description,
+                                      onChanged: (_) => setDialogState(() {}),
+                                      decoration: const InputDecoration(
+                                        hintText: 'Trabajo realizado',
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  SizedBox(
+                                    width: 160,
+                                    child: TextField(
+                                      controller: row.price,
+                                      keyboardType: TextInputType.number,
+                                      textAlign: TextAlign.right,
+                                      inputFormatters: const [
+                                        _MoneyThousandsFormatter(),
+                                      ],
+                                      onChanged: (_) => setDialogState(() {}),
+                                      decoration: const InputDecoration(
+                                        prefixText: '\$ ',
+                                        hintText: 'Valor',
+                                      ),
+                                    ),
+                                  ),
+                                  IconButton(
+                                    onPressed: laborRows.length == 1
+                                        ? null
+                                        : () => setDialogState(() {
+                                            row.dispose();
+                                            laborRows.remove(row);
+                                          }),
+                                    icon: const Icon(
+                                      Icons.delete_outline,
+                                      color: Color(0xFFE53935),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(17),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF0B2446),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFF75B6F4)),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.paid_rounded,
+                            color: Color(0xFFFFD24B),
+                            size: 30,
+                          ),
+                          const SizedBox(width: 11),
+                          const Expanded(
+                            child: Text(
+                              'Valor total a pagar',
+                              style: TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                          ),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Text(
+                                'Repuestos ${commerceMoney(partsTotal)} · Mano de obra ${commerceMoney(laborTotal)}',
+                                style: const TextStyle(
+                                  color: Color(0xFFC8DCF4),
+                                  fontSize: 11,
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 18,
+                                  vertical: 8,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF14BA56),
+                                  borderRadius: BorderRadius.circular(9),
+                                ),
+                                child: Text(
+                                  commerceMoney(total),
+                                  style: const TextStyle(
+                                    fontSize: 24,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(dialogContext, false),
+                          child: const Text('Cancelar'),
+                        ),
+                        const SizedBox(width: 10),
+                        FilledButton.icon(
+                          onPressed: () => Navigator.pop(dialogContext, true),
+                          icon: const Icon(Icons.publish_rounded),
+                          label: const Text('Publicar para el cliente'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
           );
         },
       ),
     );
-    final finalParts = partRows.map((row) => row.toLine()).where((row) => row.name.isNotEmpty).toList();
-    final finalLabor = laborRows.map((row) => row.toLine()).where((row) => row.description.isNotEmpty).toList();
-    if (saved != true || mechanic.text.trim().isEmpty || diagnosis.text.trim().isEmpty) {
-      if (saved == true && mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Completa el mecánico y el diagnóstico antes de publicar.')));
-      for (final row in partRows) { row.dispose(); } for (final row in laborRows) { row.dispose(); } mechanic.dispose(); mileage.dispose(); diagnosis.dispose();
+    final finalParts = partRows
+        .map((row) => row.toLine())
+        .where((row) => row.name.isNotEmpty)
+        .toList();
+    final finalLabor = laborRows
+        .map((row) => row.toLine())
+        .where((row) => row.description.isNotEmpty)
+        .toList();
+    if (saved != true ||
+        mechanic.text.trim().isEmpty ||
+        diagnosis.text.trim().isEmpty) {
+      if (saved == true && mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Completa el mecánico y el diagnóstico antes de publicar.',
+            ),
+          ),
+        );
+      for (final row in partRows) {
+        row.dispose();
+      }
+      for (final row in laborRows) {
+        row.dispose();
+      }
+      mechanic.dispose();
+      mileage.dispose();
+      diagnosis.dispose();
       return false;
     }
     try {
-      await _store.saveServiceReport(appointment, ClientServiceReport(published: true, mileage: mileage.text.trim(), mechanicName: mechanic.text.trim(), diagnosis: diagnosis.text.trim(), parts: finalParts, labor: finalLabor, photosBase64: photos.map(base64Encode).toList()));
+      await _store.saveServiceReport(
+        appointment,
+        ClientServiceReport(
+          published: true,
+          mileage: mileage.text.trim(),
+          mechanicName: mechanic.text.trim(),
+          diagnosis: diagnosis.text.trim(),
+          parts: finalParts,
+          labor: finalLabor,
+          photosBase64: photos.map(base64Encode).toList(),
+        ),
+      );
       await _load();
       return true;
     } on AppointmentPersistenceException {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No se pudo publicar la orden. Inténtalo de nuevo.')));
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('No se pudo publicar la orden. Inténtalo de nuevo.'),
+          ),
+        );
       return false;
     } finally {
-      for (final row in partRows) { row.dispose(); } for (final row in laborRows) { row.dispose(); } mechanic.dispose(); mileage.dispose(); diagnosis.dispose();
+      for (final row in partRows) {
+        row.dispose();
+      }
+      for (final row in laborRows) {
+        row.dispose();
+      }
+      mechanic.dispose();
+      mileage.dispose();
+      diagnosis.dispose();
     }
   }
 
@@ -2493,22 +3525,27 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
       .split('\n')
       .map((line) => line.split('|').map((value) => value.trim()).toList())
       .where((data) => data.isNotEmpty && data.first.isNotEmpty)
-      .map((data) => ClientServiceReportLine(
-            name: data.first,
-            brand: data.length > 1 ? data[1] : '',
-            quantity: data.length > 2 ? int.tryParse(data[2]) ?? 1 : 1,
-            unitPriceCents: (data.length > 3 ? int.tryParse(data[3]) ?? 0 : 0) * 100,
-          ))
+      .map(
+        (data) => ClientServiceReportLine(
+          name: data.first,
+          brand: data.length > 1 ? data[1] : '',
+          quantity: data.length > 2 ? int.tryParse(data[2]) ?? 1 : 1,
+          unitPriceCents:
+              (data.length > 3 ? int.tryParse(data[3]) ?? 0 : 0) * 100,
+        ),
+      )
       .toList();
 
   List<ClientServiceLaborLine> _reportLabor(String value) => value
       .split('\n')
       .map((line) => line.split('|').map((value) => value.trim()).toList())
       .where((data) => data.isNotEmpty && data.first.isNotEmpty)
-      .map((data) => ClientServiceLaborLine(
-            description: data.first,
-            priceCents: (data.length > 1 ? int.tryParse(data[1]) ?? 0 : 0) * 100,
-          ))
+      .map(
+        (data) => ClientServiceLaborLine(
+          description: data.first,
+          priceCents: (data.length > 1 ? int.tryParse(data[1]) ?? 0 : 0) * 100,
+        ),
+      )
       .toList();
 
   /// Vista tipo documento: se actualiza mientras se escriben repuestos o
@@ -2517,7 +3554,10 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
     List<ClientServiceReportLine> parts,
     List<ClientServiceLaborLine> labor,
   ) {
-    final partsTotal = parts.fold<int>(0, (sum, item) => sum + item.subtotalCents);
+    final partsTotal = parts.fold<int>(
+      0,
+      (sum, item) => sum + item.subtotalCents,
+    );
     final laborTotal = labor.fold<int>(0, (sum, item) => sum + item.priceCents);
     final total = partsTotal + laborTotal;
     return Container(
@@ -2525,7 +3565,9 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
       decoration: BoxDecoration(
         color: const Color(0xFF151B22),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: widget.brand.accentColor.withValues(alpha: .55)),
+        border: Border.all(
+          color: widget.brand.accentColor.withValues(alpha: .55),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2535,54 +3577,120 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
             padding: const EdgeInsets.all(11),
             decoration: BoxDecoration(
               color: widget.brand.accentColor.withValues(alpha: .16),
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(11)),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(11),
+              ),
             ),
-            child: const Text('Vista previa de la orden', style: TextStyle(fontWeight: FontWeight.w900)),
+            child: const Text(
+              'Vista previa de la orden',
+              style: TextStyle(fontWeight: FontWeight.w900),
+            ),
           ),
           Padding(
             padding: const EdgeInsets.all(10),
             child: Table(
-              columnWidths: const {0: FlexColumnWidth(3), 1: FlexColumnWidth(1.5), 2: FlexColumnWidth(1), 3: FlexColumnWidth(1.4), 4: FlexColumnWidth(1.5)},
+              columnWidths: const {
+                0: FlexColumnWidth(3),
+                1: FlexColumnWidth(1.5),
+                2: FlexColumnWidth(1),
+                3: FlexColumnWidth(1.4),
+                4: FlexColumnWidth(1.5),
+              },
               border: TableBorder.all(color: const Color(0xFF46515C)),
               defaultVerticalAlignment: TableCellVerticalAlignment.middle,
               children: [
-                _documentTableRow(const ['Repuesto', 'Marca', 'Cant.', 'V. unitario', 'Subtotal'], header: true),
+                _documentTableRow(const [
+                  'Repuesto',
+                  'Marca',
+                  'Cant.',
+                  'V. unitario',
+                  'Subtotal',
+                ], header: true),
                 if (parts.isEmpty)
                   _documentTableRow(const ['Sin repuestos', '—', '—', '—', '—'])
                 else
                   for (final item in parts)
-                    _documentTableRow([item.name, item.brand.isEmpty ? '—' : item.brand, '${item.quantity}', commerceMoney(item.unitPriceCents), commerceMoney(item.subtotalCents)]),
+                    _documentTableRow([
+                      item.name,
+                      item.brand.isEmpty ? '—' : item.brand,
+                      '${item.quantity}',
+                      commerceMoney(item.unitPriceCents),
+                      commerceMoney(item.subtotalCents),
+                    ]),
               ],
             ),
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Text('Mano de obra: ${labor.isEmpty ? 'sin registros' : labor.map((item) => '${item.description} (${commerceMoney(item.priceCents)})').join(' · ')}', style: const TextStyle(fontSize: 12)),
+            child: Text(
+              'Mano de obra: ${labor.isEmpty ? 'sin registros' : labor.map((item) => '${item.description} (${commerceMoney(item.priceCents)})').join(' · ')}',
+              style: const TextStyle(fontSize: 12),
+            ),
           ),
           const SizedBox(height: 9),
           Padding(
             padding: const EdgeInsets.all(12),
-            child: Column(children: [
-              _documentTotal('Subtotal repuestos', partsTotal),
-              _documentTotal('Subtotal mano de obra', laborTotal),
-              const Divider(),
-              _documentTotal('VALOR TOTAL A PAGAR', total, prominent: true),
-            ]),
+            child: Column(
+              children: [
+                _documentTotal('Subtotal repuestos', partsTotal),
+                _documentTotal('Subtotal mano de obra', laborTotal),
+                const Divider(),
+                _documentTotal('VALOR TOTAL A PAGAR', total, prominent: true),
+              ],
+            ),
           ),
         ],
       ),
     );
   }
 
-  TableRow _documentTableRow(List<String> values, {bool header = false}) => TableRow(
-    decoration: BoxDecoration(color: header ? widget.brand.accentColor.withValues(alpha: .20) : null),
-    children: values.map((value) => Padding(padding: const EdgeInsets.all(7), child: Text(value, style: TextStyle(fontSize: 11, fontWeight: header ? FontWeight.w900 : FontWeight.w500)))).toList(),
-  );
+  TableRow _documentTableRow(List<String> values, {bool header = false}) =>
+      TableRow(
+        decoration: BoxDecoration(
+          color: header
+              ? widget.brand.accentColor.withValues(alpha: .20)
+              : null,
+        ),
+        children: values
+            .map(
+              (value) => Padding(
+                padding: const EdgeInsets.all(7),
+                child: Text(
+                  value,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: header ? FontWeight.w900 : FontWeight.w500,
+                  ),
+                ),
+              ),
+            )
+            .toList(),
+      );
 
-  Widget _documentTotal(String label, int cents, {bool prominent = false}) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 3),
-    child: Row(children: [Expanded(child: Text(label, style: TextStyle(fontWeight: prominent ? FontWeight.w900 : FontWeight.w700))), Text(commerceMoney(cents), style: TextStyle(color: prominent ? widget.brand.accentColor : null, fontSize: prominent ? 20 : 14, fontWeight: FontWeight.w900))]),
-  );
+  Widget _documentTotal(String label, int cents, {bool prominent = false}) =>
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: 3),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontWeight: prominent ? FontWeight.w900 : FontWeight.w700,
+                ),
+              ),
+            ),
+            Text(
+              commerceMoney(cents),
+              style: TextStyle(
+                color: prominent ? widget.brand.accentColor : null,
+                fontSize: prominent ? 20 : 14,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+          ],
+        ),
+      );
 
   ClientAppointment? get _selectedService {
     for (final item in _appointments) {
@@ -2592,23 +3700,26 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
   }
 
   Color _serviceStageColor(String stage) => switch (stage) {
-        'En diagnóstico' => const Color(0xFF46A6FF),
-        'En reparación' => const Color(0xFF12CFE0),
-        'Lista para entregar' => const Color(0xFF20C77A),
-        'Pruebas finales' => const Color(0xFFA96DFF),
-        _ => const Color(0xFFFFB020),
-      };
+    'En diagnóstico' => const Color(0xFF46A6FF),
+    'En reparación' => const Color(0xFF12CFE0),
+    'Lista para entregar' => const Color(0xFF20C77A),
+    'Pruebas finales' => const Color(0xFFA96DFF),
+    _ => const Color(0xFFFFB020),
+  };
 
-  Future<void> _changeServiceStage(
-    ClientAppointment item,
-    String stage,
-  ) async {
+  Future<void> _changeServiceStage(ClientAppointment item, String stage) async {
     if ((stage == 'Lista para entregar' || stage == 'Entregada') &&
         !item.serviceReport.published) {
       final published = await _editServiceReport(item);
       if (!published) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Publica primero la orden detallada para informar al cliente.')));
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Publica primero la orden detallada para informar al cliente.',
+              ),
+            ),
+          );
         }
         return;
       }
@@ -2618,7 +3729,11 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
         orElse: () => item,
       );
     }
-    await _store.updateAppointmentStage(item, stage, mechanicName: item.mechanicName);
+    await _store.updateAppointmentStage(
+      item,
+      stage,
+      mechanicName: item.mechanicName,
+    );
     await _load();
   }
 
@@ -2627,62 +3742,193 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
 
   Widget _modernServiceDashboard(BuildContext context) {
     final selected = _selectedService;
-    final diagnostic = _appointments.where((item) => item.serviceStage == 'En diagnóstico').length;
-    final repairing = _appointments.where((item) => item.serviceStage == 'En reparación').length;
-    final testing = _appointments.where((item) => item.serviceStage == 'Pruebas finales').length;
-    final ready = _appointments.where((item) => item.serviceStage == 'Lista para entregar').length;
+    final diagnostic = _appointments
+        .where((item) => item.serviceStage == 'En diagnóstico')
+        .length;
+    final repairing = _appointments
+        .where((item) => item.serviceStage == 'En reparación')
+        .length;
+    final testing = _appointments
+        .where((item) => item.serviceStage == 'Pruebas finales')
+        .length;
+    final ready = _appointments
+        .where((item) => item.serviceStage == 'Lista para entregar')
+        .length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(children: [
-          Icon(Icons.handyman_rounded, color: widget.brand.accentColor, size: 29),
-          const SizedBox(width: 10),
-          const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Servicio técnico', style: TextStyle(fontSize: 27, fontWeight: FontWeight.w900)),
-            Text('Órdenes de reparación y avances en tiempo real', style: TextStyle(color: Color(0xFFADB4BD))),
-          ])),
-          IconButton(onPressed: _load, tooltip: 'Actualizar órdenes', icon: const Icon(Icons.refresh_rounded)),
-        ]),
+        Row(
+          children: [
+            Icon(
+              Icons.handyman_rounded,
+              color: widget.brand.accentColor,
+              size: 29,
+            ),
+            const SizedBox(width: 10),
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Servicio técnico',
+                    style: TextStyle(fontSize: 27, fontWeight: FontWeight.w900),
+                  ),
+                  Text(
+                    'Órdenes de reparación y avances en tiempo real',
+                    style: TextStyle(color: Color(0xFFADB4BD)),
+                  ),
+                ],
+              ),
+            ),
+            IconButton(
+              onPressed: _load,
+              tooltip: 'Actualizar órdenes',
+              icon: const Icon(Icons.refresh_rounded),
+            ),
+          ],
+        ),
         const SizedBox(height: 16),
-        Wrap(spacing: 10, runSpacing: 10, children: [
-          _serviceMetric(Icons.biotech_outlined, 'En diagnóstico', diagnostic, const Color(0xFF46A6FF)),
-          _serviceMetric(Icons.inventory_2_outlined, 'Esperando repuesto', _appointments.where((item) => item.serviceStage == 'Moto recibida').length, const Color(0xFFFFA726)),
-          _serviceMetric(Icons.build_circle_outlined, 'En reparación', repairing, const Color(0xFF12CFE0)),
-          _serviceMetric(Icons.verified_rounded, 'Listas para entregar', ready, const Color(0xFF20C77A)),
-        ]),
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            _serviceMetric(
+              Icons.biotech_outlined,
+              'En diagnóstico',
+              diagnostic,
+              const Color(0xFF46A6FF),
+            ),
+            _serviceMetric(
+              Icons.inventory_2_outlined,
+              'Esperando repuesto',
+              _appointments
+                  .where((item) => item.serviceStage == 'Moto recibida')
+                  .length,
+              const Color(0xFFFFA726),
+            ),
+            _serviceMetric(
+              Icons.build_circle_outlined,
+              'En reparación',
+              repairing,
+              const Color(0xFF12CFE0),
+            ),
+            _serviceMetric(
+              Icons.verified_rounded,
+              'Listas para entregar',
+              ready,
+              const Color(0xFF20C77A),
+            ),
+          ],
+        ),
         const SizedBox(height: 16),
         if (selected == null)
           _serviceEmpty()
         else
-          LayoutBuilder(builder: (context, constraints) {
-            final list = _serviceOrders();
-            final detail = _serviceOrderDetail(selected, testing);
-            if (constraints.maxWidth < 980) return Column(children: [list, const SizedBox(height: 14), detail]);
-            return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [SizedBox(width: 370, child: list), const SizedBox(width: 14), Expanded(child: detail)]);
-          }),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final list = _serviceOrders();
+              final detail = _serviceOrderDetail(selected, testing);
+              if (constraints.maxWidth < 980)
+                return Column(
+                  children: [list, const SizedBox(height: 14), detail],
+                );
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(width: 370, child: list),
+                  const SizedBox(width: 14),
+                  Expanded(child: detail),
+                ],
+              );
+            },
+          ),
       ],
     );
   }
 
-  Widget _serviceMetric(IconData icon, String label, int value, Color color) => Container(
-    width: 214, padding: const EdgeInsets.all(15),
-    decoration: BoxDecoration(color: color.withValues(alpha: .13), borderRadius: BorderRadius.circular(14), border: Border.all(color: color.withValues(alpha: .58))),
-    child: Row(children: [Icon(icon, color: color, size: 28), const SizedBox(width: 12), Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('$value', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900)), Text(label, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12))])]),
+  Widget _serviceMetric(
+    IconData icon,
+    String label,
+    int value,
+    Color color,
+  ) => Container(
+    width: 214,
+    padding: const EdgeInsets.all(15),
+    decoration: BoxDecoration(
+      color: color.withValues(alpha: .13),
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: color.withValues(alpha: .58)),
+    ),
+    child: Row(
+      children: [
+        Icon(icon, color: color, size: 28),
+        const SizedBox(width: 12),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '$value',
+              style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900),
+            ),
+            Text(
+              label,
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+            ),
+          ],
+        ),
+      ],
+    ),
   );
 
   Widget _serviceEmpty() => Container(
-    width: double.infinity, padding: const EdgeInsets.all(36),
-    decoration: BoxDecoration(color: const Color(0xEE1B2027), borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFF3B4550))),
-    child: const Column(children: [Icon(Icons.two_wheeler_rounded, size: 48, color: Color(0xFF9EA6B0)), SizedBox(height: 12), Text('No hay motos en servicio', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)), SizedBox(height: 4), Text('Las citas aceptadas aparecerán aquí para iniciar su seguimiento.', style: TextStyle(color: Color(0xFFB0B7C0)))]),
+    width: double.infinity,
+    padding: const EdgeInsets.all(36),
+    decoration: BoxDecoration(
+      color: const Color(0xEE1B2027),
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: const Color(0xFF3B4550)),
+    ),
+    child: const Column(
+      children: [
+        Icon(Icons.two_wheeler_rounded, size: 48, color: Color(0xFF9EA6B0)),
+        SizedBox(height: 12),
+        Text(
+          'No hay motos en servicio',
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+        ),
+        SizedBox(height: 4),
+        Text(
+          'Las citas aceptadas aparecerán aquí para iniciar su seguimiento.',
+          style: TextStyle(color: Color(0xFFB0B7C0)),
+        ),
+      ],
+    ),
   );
 
   Widget _serviceOrders() => Container(
-    padding: const EdgeInsets.all(14), decoration: _serviceBox(),
-    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [const Expanded(child: Text('Órdenes en taller', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900))), Text('${_appointments.length} activas', style: const TextStyle(color: Color(0xFF9FA8B2), fontSize: 12))]),
-      const SizedBox(height: 12),
-      for (final item in _appointments) _serviceOrderTile(item),
-    ]),
+    padding: const EdgeInsets.all(14),
+    decoration: _serviceBox(),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Expanded(
+              child: Text(
+                'Órdenes en taller',
+                style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900),
+              ),
+            ),
+            Text(
+              '${_appointments.length} activas',
+              style: const TextStyle(color: Color(0xFF9FA8B2), fontSize: 12),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        for (final item in _appointments) _serviceOrderTile(item),
+      ],
+    ),
   );
 
   Widget _serviceOrderTile(ClientAppointment item) {
@@ -2691,101 +3937,510 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 9),
       child: InkWell(
-        borderRadius: BorderRadius.circular(13), onTap: () => setState(() => _selectedServiceId = item.id),
-        child: Ink(padding: const EdgeInsets.all(11), decoration: BoxDecoration(color: selected ? widget.brand.accentColor.withValues(alpha: .15) : const Color(0xFF222831), borderRadius: BorderRadius.circular(13), border: Border.all(color: selected ? widget.brand.accentColor : const Color(0xFF3A424C))),
-          child: Row(children: [
-            Container(width: 58, height: 58, decoration: BoxDecoration(color: const Color(0xFF111820), borderRadius: BorderRadius.circular(10)), child: Icon(Icons.two_wheeler_rounded, color: widget.brand.accentColor, size: 34)),
-            const SizedBox(width: 10),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(item.clientName.isEmpty ? 'Cliente registrado' : item.clientName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w900)),
-              Text(item.motorcycleName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFCCD2D9), fontSize: 12)),
-              const SizedBox(height: 5),
-              Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), decoration: BoxDecoration(color: color.withValues(alpha: .17), borderRadius: BorderRadius.circular(10)), child: Text(item.serviceStage, style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w900))),
-            ])),
-          ]),
+        borderRadius: BorderRadius.circular(13),
+        onTap: () => setState(() => _selectedServiceId = item.id),
+        child: Ink(
+          padding: const EdgeInsets.all(11),
+          decoration: BoxDecoration(
+            color: selected
+                ? widget.brand.accentColor.withValues(alpha: .15)
+                : const Color(0xFF222831),
+            borderRadius: BorderRadius.circular(13),
+            border: Border.all(
+              color: selected
+                  ? widget.brand.accentColor
+                  : const Color(0xFF3A424C),
+            ),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 58,
+                height: 58,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF111820),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  Icons.two_wheeler_rounded,
+                  color: widget.brand.accentColor,
+                  size: 34,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.clientName.isEmpty
+                          ? 'Cliente registrado'
+                          : item.clientName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w900),
+                    ),
+                    Text(
+                      item.motorcycleName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Color(0xFFCCD2D9),
+                        fontSize: 12,
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: color.withValues(alpha: .17),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        item.serviceStage,
+                        style: TextStyle(
+                          color: color,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  BoxDecoration _serviceBox() => BoxDecoration(color: const Color(0xEE1A2028), borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFF36414C)));
+  BoxDecoration _serviceBox() => BoxDecoration(
+    color: const Color(0xEE1A2028),
+    borderRadius: BorderRadius.circular(16),
+    border: Border.all(color: const Color(0xFF36414C)),
+  );
 
   Widget _serviceOrderDetail(ClientAppointment item, int testing) {
     final report = item.serviceReport;
     final color = _serviceStageColor(item.serviceStage);
     return Container(
-      padding: const EdgeInsets.all(18), decoration: _serviceBox(),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [const Icon(Icons.assignment_rounded), const SizedBox(width: 9), Expanded(child: Text('Orden de servicio · ${item.id.isEmpty ? 'NUEVA' : item.id.substring(0, item.id.length < 8 ? item.id.length : 8).toUpperCase()}', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900))), Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6), decoration: BoxDecoration(color: color.withValues(alpha: .18), borderRadius: BorderRadius.circular(14)), child: Text(item.serviceStage, style: TextStyle(color: color, fontWeight: FontWeight.w900, fontSize: 11)))]),
-        const Divider(height: 26),
-        LayoutBuilder(builder: (context, constraints) {
-          final info = _serviceIdentity(item);
-          final status = _serviceProgress(item);
-          if (constraints.maxWidth < 650) return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [info, const SizedBox(height: 16), status]);
-          return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: info), const SizedBox(width: 20), Expanded(child: status)]);
-        }),
-        const SizedBox(height: 16),
-        _serviceReportArea(item, report),
-        const SizedBox(height: 16),
-        Wrap(spacing: 10, runSpacing: 10, children: [
-          if (item.status == 'Solicitada') FilledButton.icon(onPressed: () async { await _store.decideAppointment(item, accept: true); await _load(); }, icon: const Icon(Icons.check_rounded), label: const Text('Aceptar cita')),
-          OutlinedButton.icon(onPressed: () => _addServiceNote(item), icon: const Icon(Icons.note_add_outlined), label: const Text('Agregar novedad')),
-          FilledButton.icon(onPressed: () => _editServiceReport(item), icon: const Icon(Icons.edit_note_rounded), label: Text(report.published ? 'Editar orden detallada' : 'Completar orden detallada')),
-          if (item.serviceStage != 'Lista para entregar' && item.serviceStage != 'Entregada') FilledButton.icon(onPressed: () => _changeServiceStage(item, 'Lista para entregar'), style: FilledButton.styleFrom(backgroundColor: const Color(0xFF20C77A), foregroundColor: Colors.black), icon: const Icon(Icons.verified_rounded), label: const Text('Marcar lista para entregar')),
-        ]),
-      ]),
+      padding: const EdgeInsets.all(18),
+      decoration: _serviceBox(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.assignment_rounded),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Text(
+                  'Orden de servicio · ${item.id.isEmpty ? 'NUEVA' : item.id.substring(0, item.id.length < 8 ? item.id.length : 8).toUpperCase()}',
+                  style: const TextStyle(
+                    fontSize: 19,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: .18),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Text(
+                  item.serviceStage,
+                  style: TextStyle(
+                    color: color,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 11,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const Divider(height: 26),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final info = _serviceIdentity(item);
+              final status = _serviceProgress(item);
+              if (constraints.maxWidth < 650)
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [info, const SizedBox(height: 16), status],
+                );
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: info),
+                  const SizedBox(width: 20),
+                  Expanded(child: status),
+                ],
+              );
+            },
+          ),
+          const SizedBox(height: 16),
+          _serviceReportArea(item, report),
+          const SizedBox(height: 16),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              if (item.status == 'Solicitada')
+                FilledButton.icon(
+                  onPressed: () async {
+                    await _store.decideAppointment(item, accept: true);
+                    await _load();
+                  },
+                  icon: const Icon(Icons.check_rounded),
+                  label: const Text('Aceptar cita'),
+                ),
+              OutlinedButton.icon(
+                onPressed: () => _addServiceNote(item),
+                icon: const Icon(Icons.note_add_outlined),
+                label: const Text('Agregar novedad'),
+              ),
+              FilledButton.icon(
+                onPressed: () => _editServiceReport(item),
+                icon: const Icon(Icons.edit_note_rounded),
+                label: Text(
+                  report.published
+                      ? 'Editar orden detallada'
+                      : 'Completar orden detallada',
+                ),
+              ),
+              if (item.serviceStage != 'Lista para entregar' &&
+                  item.serviceStage != 'Entregada')
+                FilledButton.icon(
+                  onPressed: () =>
+                      _changeServiceStage(item, 'Lista para entregar'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF20C77A),
+                    foregroundColor: Colors.black,
+                  ),
+                  icon: const Icon(Icons.verified_rounded),
+                  label: const Text('Marcar lista para entregar'),
+                ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
-  Widget _serviceIdentity(ClientAppointment item) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    Container(width: 132, height: 92, decoration: BoxDecoration(color: const Color(0xFF101720), borderRadius: BorderRadius.circular(12), border: Border.all(color: widget.brand.accentColor.withValues(alpha: .4))), child: Icon(Icons.two_wheeler_rounded, color: widget.brand.accentColor, size: 60)),
-    const SizedBox(width: 13), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(item.motorcycleName, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)), const SizedBox(height: 5), Text('Cliente: ${item.clientName.isEmpty ? 'Cliente registrado' : item.clientName}', style: const TextStyle(fontWeight: FontWeight.w700)), if (item.clientPhone.isNotEmpty) Text(item.clientPhone, style: const TextStyle(color: Color(0xFFC1C8D0))), if (item.clientEmail.isNotEmpty) Text(item.clientEmail, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFC1C8D0))), Text('Ingreso: ${_agendaDate(item.date)} · ${item.time}', style: const TextStyle(color: Color(0xFFAAB3BD), fontSize: 12))])),
-  ]);
+  Widget _serviceIdentity(ClientAppointment item) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Container(
+        width: 132,
+        height: 92,
+        decoration: BoxDecoration(
+          color: const Color(0xFF101720),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: widget.brand.accentColor.withValues(alpha: .4),
+          ),
+        ),
+        child: Icon(
+          Icons.two_wheeler_rounded,
+          color: widget.brand.accentColor,
+          size: 60,
+        ),
+      ),
+      const SizedBox(width: 13),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              item.motorcycleName,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+            ),
+            const SizedBox(height: 5),
+            Text(
+              'Cliente: ${item.clientName.isEmpty ? 'Cliente registrado' : item.clientName}',
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            if (item.clientPhone.isNotEmpty)
+              Text(
+                item.clientPhone,
+                style: const TextStyle(color: Color(0xFFC1C8D0)),
+              ),
+            if (item.clientEmail.isNotEmpty)
+              Text(
+                item.clientEmail,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Color(0xFFC1C8D0)),
+              ),
+            Text(
+              'Ingreso: ${_agendaDate(item.date)} · ${item.time}',
+              style: const TextStyle(color: Color(0xFFAAB3BD), fontSize: 12),
+            ),
+          ],
+        ),
+      ),
+    ],
+  );
 
   Widget _serviceProgress(ClientAppointment item) {
-    const stages = ['Moto recibida', 'En diagnóstico', 'En reparación', 'Pruebas finales', 'Lista para entregar'];
-    final current = stages.indexOf(item.serviceStage).clamp(0, stages.length - 1);
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Text('Avance del servicio', style: TextStyle(fontWeight: FontWeight.w900)), const SizedBox(height: 10),
-      Row(children: [for (var index = 0; index < stages.length; index++) Expanded(child: Column(children: [Icon(index <= current ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded, color: index <= current ? widget.brand.accentColor : const Color(0xFF7F8995)), const SizedBox(height: 4), Text(stages[index].replaceFirst('Moto ', ''), textAlign: TextAlign.center, style: TextStyle(fontSize: 10, color: index <= current ? Colors.white : const Color(0xFF9EA7B0)))]))]),
-      const SizedBox(height: 12), DropdownButtonFormField<String>(value: clientServiceStages.contains(item.serviceStage) ? item.serviceStage : clientServiceStages.first, decoration: const InputDecoration(labelText: 'Estado actual', prefixIcon: Icon(Icons.route_rounded)), items: clientServiceStages.map((stage) => DropdownMenuItem(value: stage, child: Text(stage))).toList(), onChanged: (stage) { if (stage != null) _changeServiceStage(item, stage); }),
-      const SizedBox(height: 9), DropdownButtonFormField<String>(value: _mechanics.any((mechanic) => mechanic.name == item.mechanicName) ? item.mechanicName : '', decoration: const InputDecoration(labelText: 'Mecánico asignado', prefixIcon: Icon(Icons.engineering_outlined)), items: [const DropdownMenuItem(value: '', child: Text('Sin asignar')), ..._mechanics.where((mechanic) => mechanic.active).map((mechanic) => DropdownMenuItem(value: mechanic.name, child: Text(mechanic.name)))], onChanged: (name) async { await _store.updateAppointmentStage(item, item.serviceStage, mechanicName: name ?? ''); await _load(); }),
-    ]);
+    const stages = [
+      'Moto recibida',
+      'En diagnóstico',
+      'En reparación',
+      'Pruebas finales',
+      'Lista para entregar',
+    ];
+    final current = stages
+        .indexOf(item.serviceStage)
+        .clamp(0, stages.length - 1);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Avance del servicio',
+          style: TextStyle(fontWeight: FontWeight.w900),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            for (var index = 0; index < stages.length; index++)
+              Expanded(
+                child: Column(
+                  children: [
+                    Icon(
+                      index <= current
+                          ? Icons.check_circle_rounded
+                          : Icons.radio_button_unchecked_rounded,
+                      color: index <= current
+                          ? widget.brand.accentColor
+                          : const Color(0xFF7F8995),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      stages[index].replaceFirst('Moto ', ''),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: index <= current
+                            ? Colors.white
+                            : const Color(0xFF9EA7B0),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        DropdownButtonFormField<String>(
+          value: clientServiceStages.contains(item.serviceStage)
+              ? item.serviceStage
+              : clientServiceStages.first,
+          decoration: const InputDecoration(
+            labelText: 'Estado actual',
+            prefixIcon: Icon(Icons.route_rounded),
+          ),
+          items: clientServiceStages
+              .map(
+                (stage) => DropdownMenuItem(value: stage, child: Text(stage)),
+              )
+              .toList(),
+          onChanged: (stage) {
+            if (stage != null) _changeServiceStage(item, stage);
+          },
+        ),
+        const SizedBox(height: 9),
+        DropdownButtonFormField<String>(
+          value:
+              _mechanics.any((mechanic) => mechanic.name == item.mechanicName)
+              ? item.mechanicName
+              : '',
+          decoration: const InputDecoration(
+            labelText: 'Mecánico asignado',
+            prefixIcon: Icon(Icons.engineering_outlined),
+          ),
+          items: [
+            const DropdownMenuItem(value: '', child: Text('Sin asignar')),
+            ..._mechanics
+                .where((mechanic) => mechanic.active)
+                .map(
+                  (mechanic) => DropdownMenuItem(
+                    value: mechanic.name,
+                    child: Text(mechanic.name),
+                  ),
+                ),
+          ],
+          onChanged: (name) async {
+            await _store.updateAppointmentStage(
+              item,
+              item.serviceStage,
+              mechanicName: name ?? '',
+            );
+            await _load();
+          },
+        ),
+      ],
+    );
   }
 
-  Widget _serviceReportArea(ClientAppointment item, ClientServiceReport report) => Container(
-    padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: const Color(0xFF131A21), borderRadius: BorderRadius.circular(13), border: Border.all(color: const Color(0xFF36424E))),
-    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [const Icon(Icons.fact_check_outlined), const SizedBox(width: 8), const Expanded(child: Text('Detalle del servicio', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900))), if (report.published) const Chip(label: Text('Publicado para cliente'))]),
-      const SizedBox(height: 10),
-      Text(report.diagnosis.isEmpty ? 'Aún no se ha publicado el diagnóstico. Completa la orden antes de entregar la moto.' : report.diagnosis, style: const TextStyle(color: Color(0xFFD0D6DD))),
-      const SizedBox(height: 14),
-      _serviceCostTable(report),
-    ]),
+  Widget _serviceReportArea(
+    ClientAppointment item,
+    ClientServiceReport report,
+  ) => Container(
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: const Color(0xFF131A21),
+      borderRadius: BorderRadius.circular(13),
+      border: Border.all(color: const Color(0xFF36424E)),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Icon(Icons.fact_check_outlined),
+            const SizedBox(width: 8),
+            const Expanded(
+              child: Text(
+                'Detalle del servicio',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
+              ),
+            ),
+            if (report.published)
+              const Chip(label: Text('Publicado para cliente')),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Text(
+          report.diagnosis.isEmpty
+              ? 'Aún no se ha publicado el diagnóstico. Completa la orden antes de entregar la moto.'
+              : report.diagnosis,
+          style: const TextStyle(color: Color(0xFFD0D6DD)),
+        ),
+        const SizedBox(height: 14),
+        _serviceCostTable(report),
+      ],
+    ),
   );
 
   Widget _serviceCostTable(ClientServiceReport report) => Container(
-    width: double.infinity, decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), border: Border.all(color: const Color(0xFF3C4855))),
-    child: Column(children: [
-      const Padding(padding: EdgeInsets.all(10), child: Row(children: [Expanded(flex: 4, child: Text('Repuesto / trabajo', style: TextStyle(fontWeight: FontWeight.w900))), Expanded(child: Text('Cant.', style: TextStyle(fontWeight: FontWeight.w900))), Expanded(flex: 2, child: Text('Subtotal', textAlign: TextAlign.right, style: TextStyle(fontWeight: FontWeight.w900)))])),
-      const Divider(height: 1),
-      if (report.parts.isEmpty && report.labor.isEmpty)
+    width: double.infinity,
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(10),
+      border: Border.all(color: const Color(0xFF3C4855)),
+    ),
+    child: Column(
+      children: [
         const Padding(
-          padding: EdgeInsets.all(12),
-          child: Text(
-            'Sin valores publicados todavía.',
-            style: TextStyle(color: Color(0xFFAAB3BD)),
+          padding: EdgeInsets.all(10),
+          child: Row(
+            children: [
+              Expanded(
+                flex: 4,
+                child: Text(
+                  'Repuesto / trabajo',
+                  style: TextStyle(fontWeight: FontWeight.w900),
+                ),
+              ),
+              Expanded(
+                child: Text(
+                  'Cant.',
+                  style: TextStyle(fontWeight: FontWeight.w900),
+                ),
+              ),
+              Expanded(
+                flex: 2,
+                child: Text(
+                  'Subtotal',
+                  textAlign: TextAlign.right,
+                  style: TextStyle(fontWeight: FontWeight.w900),
+                ),
+              ),
+            ],
           ),
-        )
-      else ...[
-        for (final part in report.parts) _costRow('${part.name}${part.brand.isEmpty ? '' : ' · ${part.brand}'}', '${part.quantity}', commerceMoney(part.subtotalCents)),
-        for (final labor in report.labor) _costRow(labor.description, 'M. obra', commerceMoney(labor.priceCents)),
-        Container(padding: const EdgeInsets.all(11), decoration: BoxDecoration(color: widget.brand.accentColor.withValues(alpha: .14), borderRadius: const BorderRadius.vertical(bottom: Radius.circular(10))), child: Row(children: [const Expanded(child: Text('VALOR TOTAL A PAGAR', style: TextStyle(fontWeight: FontWeight.w900))), Text(commerceMoney(report.totalCents), style: TextStyle(color: widget.brand.accentColor, fontSize: 19, fontWeight: FontWeight.w900))])),
+        ),
+        const Divider(height: 1),
+        if (report.parts.isEmpty && report.labor.isEmpty)
+          const Padding(
+            padding: EdgeInsets.all(12),
+            child: Text(
+              'Sin valores publicados todavía.',
+              style: TextStyle(color: Color(0xFFAAB3BD)),
+            ),
+          )
+        else ...[
+          for (final part in report.parts)
+            _costRow(
+              '${part.name}${part.brand.isEmpty ? '' : ' · ${part.brand}'}',
+              '${part.quantity}',
+              commerceMoney(part.subtotalCents),
+            ),
+          for (final labor in report.labor)
+            _costRow(
+              labor.description,
+              'M. obra',
+              commerceMoney(labor.priceCents),
+            ),
+          Container(
+            padding: const EdgeInsets.all(11),
+            decoration: BoxDecoration(
+              color: widget.brand.accentColor.withValues(alpha: .14),
+              borderRadius: const BorderRadius.vertical(
+                bottom: Radius.circular(10),
+              ),
+            ),
+            child: Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'VALOR TOTAL A PAGAR',
+                    style: TextStyle(fontWeight: FontWeight.w900),
+                  ),
+                ),
+                Text(
+                  commerceMoney(report.totalCents),
+                  style: TextStyle(
+                    color: widget.brand.accentColor,
+                    fontSize: 19,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ],
-    ]),
+    ),
   );
 
-  Widget _costRow(String name, String quantity, String value) => Padding(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8), child: Row(children: [Expanded(flex: 4, child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis)), Expanded(child: Text(quantity)), Expanded(flex: 2, child: Text(value, textAlign: TextAlign.right, style: const TextStyle(fontWeight: FontWeight.w800)))]));
+  Widget _costRow(String name, String quantity, String value) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+    child: Row(
+      children: [
+        Expanded(
+          flex: 4,
+          child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ),
+        Expanded(child: Text(quantity)),
+        Expanded(
+          flex: 2,
+          child: Text(
+            value,
+            textAlign: TextAlign.right,
+            style: const TextStyle(fontWeight: FontWeight.w800),
+          ),
+        ),
+      ],
+    ),
+  );
 
   // Diseño anterior conservado como referencia interna; el panel moderno es
   // el que se muestra en producción.
@@ -3031,7 +4686,13 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
                             final published = await _editServiceReport(item);
                             if (!published) {
                               if (mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Primero debes publicar la orden detallada para informar al cliente y marcar la moto como lista.')));
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'Primero debes publicar la orden detallada para informar al cliente y marcar la moto como lista.',
+                                    ),
+                                  ),
+                                );
                               }
                               return;
                             }
@@ -3079,7 +4740,11 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
                       OutlinedButton.icon(
                         onPressed: () => _editServiceReport(item),
                         icon: const Icon(Icons.receipt_long_outlined),
-                        label: Text(item.serviceReport.published ? 'Editar orden publicada' : 'Crear y publicar orden detallada'),
+                        label: Text(
+                          item.serviceReport.published
+                              ? 'Editar orden publicada'
+                              : 'Crear y publicar orden detallada',
+                        ),
                       ),
                     ],
                   );
@@ -4592,10 +6257,8 @@ class _AdminCloudMessage extends StatelessWidget {
                           url: url,
                           fileName: fileName,
                           onDelete: own
-                              ? (viewerContext) => _deleteOwnAttachment(
-                                    viewerContext,
-                                    context,
-                                  )
+                              ? (viewerContext) =>
+                                    _deleteOwnAttachment(viewerContext, context)
                               : null,
                         )
                       : ChatAttachmentActions.download(
@@ -4623,13 +6286,9 @@ class _AdminCloudMessage extends StatelessWidget {
                               IconButton(
                                 tooltip: 'Eliminar archivo',
                                 color: Colors.redAccent,
-                                onPressed: () => _deleteOwnAttachment(
-                                  context,
-                                  context,
-                                ),
-                                icon: const Icon(
-                                  Icons.delete_outline_rounded,
-                                ),
+                                onPressed: () =>
+                                    _deleteOwnAttachment(context, context),
+                                icon: const Icon(Icons.delete_outline_rounded),
                               ),
                           ],
                         ),
@@ -6443,116 +8102,120 @@ class _WorkshopCommercePanelState extends State<_WorkshopCommercePanel> {
         borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            if (photos.isNotEmpty) ...[
-              InkWell(
-                borderRadius: BorderRadius.circular(10),
-                onTap: () => showProductGallery(
-                  context,
-                  photos: photos,
-                  accent: widget.brand.accentColor,
-                ),
-                child: ClipRRect(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              if (photos.isNotEmpty) ...[
+                InkWell(
                   borderRadius: BorderRadius.circular(10),
-                  child: Image.memory(
-                    photos.first,
-                    width: 54,
-                    height: 54,
-                    fit: BoxFit.cover,
-                    filterQuality: FilterQuality.high,
+                  onTap: () => showProductGallery(
+                    context,
+                    photos: photos,
+                    accent: widget.brand.accentColor,
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: Image.memory(
+                      photos.first,
+                      width: 54,
+                      height: 54,
+                      fit: BoxFit.cover,
+                      filterQuality: FilterQuality.high,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 10),
-            ],
-            Expanded(
-              child: Text(
-                product.name,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.w900),
-              ),
-            ),
-            PopupMenuButton<String>(
-              onSelected: (value) {
-                if (value == 'edit') _addProduct(product);
-                if (value == 'delete') _deleteProduct(product);
-              },
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'edit', child: Text('Editar producto')),
-                PopupMenuItem(value: 'delete', child: Text('Eliminar')),
+                const SizedBox(width: 10),
               ],
-            ),
-          ],
-        ),
-        if (product.brand.isNotEmpty)
-          Text(
-            product.brand,
-            style: TextStyle(
-              color: widget.brand.accentColor,
-              fontWeight: FontWeight.w800,
-              fontSize: 12,
-            ),
+              Expanded(
+                child: Text(
+                  product.name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w900),
+                ),
+              ),
+              PopupMenuButton<String>(
+                onSelected: (value) {
+                  if (value == 'edit') _addProduct(product);
+                  if (value == 'delete') _deleteProduct(product);
+                },
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'edit', child: Text('Editar producto')),
+                  PopupMenuItem(value: 'delete', child: Text('Eliminar')),
+                ],
+              ),
+            ],
           ),
-        const SizedBox(height: 10),
-        Text(
-          commerceMoney(product.priceCents),
-          style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900),
-        ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            Icon(
-              Icons.inventory_2_outlined,
-              size: 16,
-              color: product.lowStock
-                  ? const Color(0xFFFFB020)
-                  : const Color(0xFF20C77A),
-            ),
-            const SizedBox(width: 6),
+          if (product.brand.isNotEmpty)
             Text(
-              '${product.stock} disponibles',
+              product.brand,
               style: TextStyle(
+                color: widget.brand.accentColor,
+                fontWeight: FontWeight.w800,
+                fontSize: 12,
+              ),
+            ),
+          const SizedBox(height: 10),
+          Text(
+            commerceMoney(product.priceCents),
+            style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Icon(
+                Icons.inventory_2_outlined,
+                size: 16,
                 color: product.lowStock
                     ? const Color(0xFFFFB020)
                     : const Color(0xFF20C77A),
-                fontWeight: FontWeight.w800,
               ),
-            ),
-          ],
-        ),
-        if (product.barcode.isNotEmpty) ...[
-          const SizedBox(height: 7),
-          Row(
-            children: [
-              const Icon(Icons.barcode_reader, size: 16, color: Colors.white54),
               const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  product.barcode,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white60,
-                    fontFamily: 'monospace',
-                  ),
+              Text(
+                '${product.stock} disponibles',
+                style: TextStyle(
+                  color: product.lowStock
+                      ? const Color(0xFFFFB020)
+                      : const Color(0xFF20C77A),
+                  fontWeight: FontWeight.w800,
                 ),
               ),
             ],
           ),
+          if (product.barcode.isNotEmpty) ...[
+            const SizedBox(height: 7),
+            Row(
+              children: [
+                const Icon(
+                  Icons.barcode_reader,
+                  size: 16,
+                  color: Colors.white54,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    product.barcode,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white60,
+                      fontFamily: 'monospace',
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+          const Divider(height: 22),
+          SwitchListTile.adaptive(
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            title: const Text('Visible para clientes'),
+            value: product.active,
+            onChanged: (value) =>
+                _store.saveProduct(product.copyWith(active: value)),
+          ),
         ],
-        const Divider(height: 22),
-        SwitchListTile.adaptive(
-          contentPadding: EdgeInsets.zero,
-          dense: true,
-          title: const Text('Visible para clientes'),
-          value: product.active,
-          onChanged: (value) =>
-              _store.saveProduct(product.copyWith(active: value)),
-        ),
-      ],
       ),
     );
   }
