@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -2110,6 +2112,35 @@ class _AgendaDetailLine extends StatelessWidget {
 
 String _agendaDate(DateTime date) => '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
 
+class _ServicePartDraft {
+  _ServicePartDraft({String name = '', String brand = '', int quantity = 1, int price = 0})
+      : name = TextEditingController(text: name),
+        brand = TextEditingController(text: brand),
+        quantity = TextEditingController(text: '$quantity'),
+        price = TextEditingController(text: '$price');
+  final TextEditingController name;
+  final TextEditingController brand;
+  final TextEditingController quantity;
+  final TextEditingController price;
+  ClientServiceReportLine toLine() => ClientServiceReportLine(
+        name: name.text.trim(),
+        brand: brand.text.trim(),
+        quantity: int.tryParse(quantity.text.trim()) ?? 1,
+        unitPriceCents: (int.tryParse(price.text.trim()) ?? 0) * 100,
+      );
+  void dispose() { name.dispose(); brand.dispose(); quantity.dispose(); price.dispose(); }
+}
+
+class _ServiceLaborDraft {
+  _ServiceLaborDraft({String description = '', int price = 0})
+      : description = TextEditingController(text: description),
+        price = TextEditingController(text: '$price');
+  final TextEditingController description;
+  final TextEditingController price;
+  ClientServiceLaborLine toLine() => ClientServiceLaborLine(description: description.text.trim(), priceCents: (int.tryParse(price.text.trim()) ?? 0) * 100);
+  void dispose() { description.dispose(); price.dispose(); }
+}
+
 class _WorkshopServicePanel extends StatefulWidget {
   const _WorkshopServicePanel({required this.workshopId, required this.brand});
 
@@ -2202,7 +2233,7 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
     }
   }
 
-  Future<bool> _editServiceReport(ClientAppointment appointment) async {
+  Future<bool> _legacyEditServiceReport(ClientAppointment appointment) async {
     final report = appointment.serviceReport;
     final mileage = TextEditingController(text: report.mileage);
     final mechanic = TextEditingController(
@@ -2340,6 +2371,120 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
     }
     mileage.dispose(); mechanic.dispose(); diagnosis.dispose(); parts.dispose(); labor.dispose();
     return false;
+  }
+
+  Future<bool> _editServiceReport(ClientAppointment appointment) async {
+    final report = appointment.serviceReport;
+    final mechanic = TextEditingController(text: report.mechanicName.isNotEmpty ? report.mechanicName : appointment.mechanicName);
+    final mileage = TextEditingController(text: report.mileage);
+    final diagnosis = TextEditingController(text: report.diagnosis);
+    final partRows = report.parts.map((item) => _ServicePartDraft(name: item.name, brand: item.brand, quantity: item.quantity, price: item.unitPriceCents ~/ 100)).toList();
+    final laborRows = report.labor.map((item) => _ServiceLaborDraft(description: item.description, price: item.priceCents ~/ 100)).toList();
+    if (partRows.isEmpty) partRows.add(_ServicePartDraft());
+    if (laborRows.isEmpty) laborRows.add(_ServiceLaborDraft());
+    final photos = <Uint8List>[];
+    for (final value in report.photosBase64) {
+      try { photos.add(base64Decode(value)); } catch (_) {}
+    }
+    final saved = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          final cleanParts = partRows.map((row) => row.toLine()).where((row) => row.name.isNotEmpty).toList();
+          final cleanLabor = laborRows.map((row) => row.toLine()).where((row) => row.description.isNotEmpty).toList();
+          final partsTotal = cleanParts.fold<int>(0, (sum, row) => sum + row.subtotalCents);
+          final laborTotal = cleanLabor.fold<int>(0, (sum, row) => sum + row.priceCents);
+          final total = partsTotal + laborTotal;
+          Widget tableField(TextEditingController controller, {TextInputType keyboard = TextInputType.text, TextAlign align = TextAlign.left}) => TextField(controller: controller, keyboardType: keyboard, textAlign: align, onChanged: (_) => setDialogState(() {}), decoration: const InputDecoration(isDense: true, border: InputBorder.none, contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 8)));
+          Future<void> addPhotos(ImageSource? source) async {
+            if (source != null) {
+              final picked = await ImagePicker().pickImage(source: source, imageQuality: 90);
+              if (picked != null) photos.add(await picked.readAsBytes());
+            } else {
+              final picked = await FilePicker.platform.pickFiles(type: FileType.image, allowMultiple: true, withData: true);
+              for (final file in picked?.files ?? const <PlatformFile>[]) {
+                if (file.bytes != null) photos.add(file.bytes!);
+              }
+            }
+            setDialogState(() {});
+          }
+          return Dialog(
+            backgroundColor: const Color(0xFF0C2445),
+            insetPadding: const EdgeInsets.symmetric(horizontal: 28, vertical: 18),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1240, maxHeight: 830),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    const Icon(Icons.two_wheeler_rounded, size: 46, color: Colors.white),
+                    const SizedBox(width: 14),
+                    const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Orden detallada del servicio', style: TextStyle(fontSize: 29, fontWeight: FontWeight.w900)), SizedBox(height: 3), Text('El cliente verá esta información en tiempo real y podrá descargar la factura.', style: TextStyle(color: Color(0xFFD2E0F5), fontSize: 14))])),
+                    Container(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10), decoration: BoxDecoration(color: const Color(0xFF1976D2), borderRadius: BorderRadius.circular(25), border: Border.all(color: Colors.white54)), child: Text('Orden N.º ${appointment.id.isEmpty ? 'NUEVA' : appointment.id.substring(0, appointment.id.length < 8 ? appointment.id.length : 8).toUpperCase()}', style: const TextStyle(fontWeight: FontWeight.w900))),
+                  ]),
+                  const SizedBox(height: 18),
+                  Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: const Color(0xFF0B1C34), borderRadius: BorderRadius.circular(13), border: Border.all(color: const Color(0xFF7CC0FF))), child: Column(children: [
+                    Row(children: [const Expanded(child: Text('Mecánico que atendió', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900))), Expanded(flex: 2, child: TextField(controller: mechanic, decoration: const InputDecoration(prefixIcon: Icon(Icons.engineering_outlined), hintText: 'Nombre del mecánico')))]),
+                    const SizedBox(height: 10),
+                    Row(children: [Expanded(child: TextField(controller: mileage, keyboardType: TextInputType.number, decoration: const InputDecoration(prefixIcon: Icon(Icons.speed_outlined), labelText: 'Kilometraje de ingreso'))), const SizedBox(width: 10), Expanded(flex: 2, child: TextField(controller: diagnosis, minLines: 1, maxLines: 3, decoration: const InputDecoration(prefixIcon: Icon(Icons.description_outlined), labelText: 'Diagnóstico, daños o novedades')))]),
+                  ])),
+                  const SizedBox(height: 16),
+                  Container(decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFF74B7F6))), child: Column(children: [
+                    Container(width: double.infinity, padding: const EdgeInsets.all(13), decoration: const BoxDecoration(color: Color(0xFF145AA2), borderRadius: BorderRadius.vertical(top: Radius.circular(11))), child: const Text('⚙  Repuesto(s) cambiado(s)', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900))),
+                    Table(columnWidths: const {0: FlexColumnWidth(3), 1: FlexColumnWidth(1.3), 2: FlexColumnWidth(1), 3: FlexColumnWidth(1.5), 4: FlexColumnWidth(1.5), 5: FixedColumnWidth(46)}, border: TableBorder.all(color: const Color(0xFF8EA3B9)), children: [
+                      TableRow(decoration: const BoxDecoration(color: Color(0xFF2373BE)), children: const [Padding(padding: EdgeInsets.all(9), child: Text('Repuesto', style: TextStyle(fontWeight: FontWeight.w900))), Padding(padding: EdgeInsets.all(9), child: Text('Marca', style: TextStyle(fontWeight: FontWeight.w900))), Padding(padding: EdgeInsets.all(9), child: Text('Cantidad', style: TextStyle(fontWeight: FontWeight.w900))), Padding(padding: EdgeInsets.all(9), child: Text('Valor unitario', style: TextStyle(fontWeight: FontWeight.w900))), Padding(padding: EdgeInsets.all(9), child: Text('Subtotal', style: TextStyle(fontWeight: FontWeight.w900))), SizedBox()]),
+                      for (final row in partRows) TableRow(children: [tableField(row.name), tableField(row.brand), tableField(row.quantity, keyboard: TextInputType.number, align: TextAlign.center), tableField(row.price, keyboard: TextInputType.number, align: TextAlign.right), Padding(padding: const EdgeInsets.all(9), child: Text(commerceMoney(row.toLine().subtotalCents), textAlign: TextAlign.right, style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w900))), IconButton(onPressed: partRows.length == 1 ? null : () => setDialogState(() { row.dispose(); partRows.remove(row); }), icon: const Icon(Icons.delete_outline, color: Color(0xFFE53935)))]),
+                    ]),
+                    Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: () => setDialogState(() => partRows.add(_ServicePartDraft())), icon: const Icon(Icons.add_circle_outline), label: const Text('Agregar repuesto'))),
+                  ])),
+                  const SizedBox(height: 16),
+                  Container(padding: const EdgeInsets.all(15), decoration: BoxDecoration(color: const Color(0xFF103B6A), borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFF6DB6FF))), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Expanded(flex: 2, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('📷  Fotos del servicio', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)), SizedBox(height: 7), Text('Toma o sube evidencias del trabajo realizado. Serán visibles para el cliente.', style: TextStyle(color: Color(0xFFD7E8FA)))])),
+                    Expanded(flex: 4, child: Wrap(spacing: 10, runSpacing: 10, children: [
+                      for (var index = 0; index < photos.length; index++)
+                        Stack(children: [
+                          ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.memory(photos[index], width: 112, height: 86, fit: BoxFit.cover)),
+                          Positioned(top: 2, right: 2, child: CircleAvatar(radius: 14, backgroundColor: const Color(0xFFE53935), child: IconButton(padding: EdgeInsets.zero, iconSize: 16, color: Colors.white, onPressed: () => setDialogState(() => photos.removeAt(index)), icon: const Icon(Icons.delete_outline)))),
+                        ]),
+                      OutlinedButton.icon(onPressed: () => addPhotos(ImageSource.camera), icon: const Icon(Icons.camera_alt_outlined), label: const Text('Tomar foto')),
+                      OutlinedButton.icon(onPressed: () => addPhotos(null), icon: const Icon(Icons.upload_file_outlined), label: const Text('Subir imágenes')),
+                    ])),
+                  ])),
+                  const SizedBox(height: 16),
+                  Container(decoration: BoxDecoration(color: const Color(0xFF102B50), borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFF75B6F4))), child: Column(children: [
+                    Padding(padding: const EdgeInsets.all(13), child: Row(children: [const Icon(Icons.handyman_outlined), const SizedBox(width: 9), const Expanded(child: Text('Mano de obra', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900))), TextButton.icon(onPressed: () => setDialogState(() => laborRows.add(_ServiceLaborDraft())), icon: const Icon(Icons.add), label: const Text('Agregar trabajo'))])),
+                    for (final row in laborRows) Padding(padding: const EdgeInsets.fromLTRB(13, 0, 13, 8), child: Row(children: [Expanded(child: TextField(controller: row.description, onChanged: (_) => setDialogState(() {}), decoration: const InputDecoration(hintText: 'Trabajo realizado'))), const SizedBox(width: 10), SizedBox(width: 160, child: TextField(controller: row.price, keyboardType: TextInputType.number, textAlign: TextAlign.right, onChanged: (_) => setDialogState(() {}), decoration: const InputDecoration(prefixText: '\$ ', hintText: 'Valor'))), IconButton(onPressed: laborRows.length == 1 ? null : () => setDialogState(() { row.dispose(); laborRows.remove(row); }), icon: const Icon(Icons.delete_outline, color: Color(0xFFE53935)))])),
+                  ])),
+                  const SizedBox(height: 16),
+                  Container(width: double.infinity, padding: const EdgeInsets.all(17), decoration: BoxDecoration(color: const Color(0xFF0B2446), borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFF75B6F4))), child: Row(children: [const Icon(Icons.paid_rounded, color: Color(0xFFFFD24B), size: 30), const SizedBox(width: 11), const Expanded(child: Text('Valor total a pagar', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900))), Column(crossAxisAlignment: CrossAxisAlignment.end, children: [Text('Repuestos ${commerceMoney(partsTotal)} · Mano de obra ${commerceMoney(laborTotal)}', style: const TextStyle(color: Color(0xFFC8DCF4), fontSize: 11)), const SizedBox(height: 3), Container(padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8), decoration: BoxDecoration(color: const Color(0xFF14BA56), borderRadius: BorderRadius.circular(9)), child: Text(commerceMoney(total), style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900)))])])),
+                  const SizedBox(height: 20),
+                  Row(mainAxisAlignment: MainAxisAlignment.end, children: [TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancelar')), const SizedBox(width: 10), FilledButton.icon(onPressed: () => Navigator.pop(dialogContext, true), icon: const Icon(Icons.publish_rounded), label: const Text('Publicar para el cliente'))]),
+                ]),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+    final finalParts = partRows.map((row) => row.toLine()).where((row) => row.name.isNotEmpty).toList();
+    final finalLabor = laborRows.map((row) => row.toLine()).where((row) => row.description.isNotEmpty).toList();
+    if (saved != true || mechanic.text.trim().isEmpty || diagnosis.text.trim().isEmpty) {
+      if (saved == true && mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Completa el mecánico y el diagnóstico antes de publicar.')));
+      for (final row in partRows) { row.dispose(); } for (final row in laborRows) { row.dispose(); } mechanic.dispose(); mileage.dispose(); diagnosis.dispose();
+      return false;
+    }
+    try {
+      await _store.saveServiceReport(appointment, ClientServiceReport(published: true, mileage: mileage.text.trim(), mechanicName: mechanic.text.trim(), diagnosis: diagnosis.text.trim(), parts: finalParts, labor: finalLabor, photosBase64: photos.map(base64Encode).toList()));
+      await _load();
+      return true;
+    } on AppointmentPersistenceException {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No se pudo publicar la orden. Inténtalo de nuevo.')));
+      return false;
+    } finally {
+      for (final row in partRows) { row.dispose(); } for (final row in laborRows) { row.dispose(); } mechanic.dispose(); mileage.dispose(); diagnosis.dispose();
+    }
   }
 
   List<ClientServiceReportLine> _reportParts(String value) => value

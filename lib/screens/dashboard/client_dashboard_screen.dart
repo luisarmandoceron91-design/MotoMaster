@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
@@ -5410,6 +5412,7 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
 
   Future<void> _showServiceDetails(ClientAppointment appointment) async {
     final report = appointment.serviceReport;
+    final photoBytes = _servicePhotoBytes(report);
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -5451,6 +5454,36 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
                   ),
                 )
               else ...[
+                if (photoBytes.isNotEmpty) ...[
+                  const Text(
+                    'Fotos del servicio',
+                    style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final photo in photoBytes)
+                        GestureDetector(
+                          onTap: () => showDialog<void>(
+                            context: sheetContext,
+                            builder: (_) => Dialog(
+                              backgroundColor: Colors.black,
+                              child: InteractiveViewer(
+                                child: Image.memory(photo, fit: BoxFit.contain),
+                              ),
+                            ),
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(9),
+                            child: Image.memory(photo, width: 105, height: 82, fit: BoxFit.cover),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                ],
                 const Text(
                   'Repuestos instalados',
                   style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900),
@@ -5565,6 +5598,18 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
       ],
     ),
   );
+
+  List<Uint8List> _servicePhotoBytes(ClientServiceReport report) {
+    final values = <Uint8List>[];
+    for (final value in report.photosBase64) {
+      try {
+        values.add(base64Decode(value));
+      } catch (_) {
+        // Una foto dañada no debe impedir que el cliente vea el resto de la orden.
+      }
+    }
+    return values;
+  }
 
   Widget _serviceDetailRow(IconData icon, String label, String value) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 7),

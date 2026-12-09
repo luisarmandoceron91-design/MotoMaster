@@ -284,6 +284,7 @@ class ClientServiceReport {
     this.mechanicName = '',
     this.parts = const [],
     this.labor = const [],
+    this.photosBase64 = const [],
     this.updatedAt,
   });
 
@@ -293,6 +294,8 @@ class ClientServiceReport {
   final String mechanicName;
   final List<ClientServiceReportLine> parts;
   final List<ClientServiceLaborLine> labor;
+  /// Evidencias fotográficas cargadas por el taller y visibles al cliente.
+  final List<String> photosBase64;
   final DateTime? updatedAt;
 
   int get partsSubtotalCents =>
@@ -308,6 +311,7 @@ class ClientServiceReport {
     String? mechanicName,
     List<ClientServiceReportLine>? parts,
     List<ClientServiceLaborLine>? labor,
+    List<String>? photosBase64,
     DateTime? updatedAt,
   }) => ClientServiceReport(
     published: published ?? this.published,
@@ -316,6 +320,7 @@ class ClientServiceReport {
     mechanicName: mechanicName ?? this.mechanicName,
     parts: parts ?? this.parts,
     labor: labor ?? this.labor,
+    photosBase64: photosBase64 ?? this.photosBase64,
     updatedAt: updatedAt ?? this.updatedAt,
   );
 
@@ -326,6 +331,7 @@ class ClientServiceReport {
     'mechanic_name': mechanicName,
     'parts': parts.map((item) => item.toMap()).toList(),
     'labor': labor.map((item) => item.toMap()).toList(),
+    'photos_base64': photosBase64,
     'updated_at': updatedAt?.toIso8601String(),
   };
 
@@ -344,6 +350,10 @@ class ClientServiceReport {
             .whereType<Map>()
             .map((item) => ClientServiceLaborLine.fromMap(Map<String, dynamic>.from(item)))
             .where((item) => item.description.trim().isNotEmpty)
+            .toList(),
+        photosBase64: (map['photos_base64'] as List? ?? const [])
+            .map((item) => item.toString())
+            .where((item) => item.isNotEmpty)
             .toList(),
         updatedAt: DateTime.tryParse(map['updated_at']?.toString() ?? ''),
       );
