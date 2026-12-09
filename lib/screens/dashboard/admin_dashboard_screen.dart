@@ -2396,10 +2396,12 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
           final partsTotal = cleanParts.fold<int>(0, (sum, row) => sum + row.subtotalCents);
           final laborTotal = cleanLabor.fold<int>(0, (sum, row) => sum + row.priceCents);
           final total = partsTotal + laborTotal;
-          Widget tableField(TextEditingController controller, {TextInputType keyboard = TextInputType.text, TextAlign align = TextAlign.left}) => TextField(controller: controller, keyboardType: keyboard, textAlign: align, onChanged: (_) => setDialogState(() {}), decoration: const InputDecoration(isDense: true, border: InputBorder.none, contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 8)));
+          Widget tableField(TextEditingController controller, {TextInputType keyboard = TextInputType.text, TextAlign align = TextAlign.left}) => TextField(controller: controller, keyboardType: keyboard, textAlign: align, style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w600), cursorColor: const Color(0xFF124F91), onChanged: (_) => setDialogState(() {}), decoration: const InputDecoration(isDense: true, border: InputBorder.none, contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 8)));
           Future<void> addPhotos(ImageSource? source) async {
             if (source != null) {
-              final picked = await ImagePicker().pickImage(source: source, imageQuality: 90);
+              // En móvil abre la cámara nativa. No reducimos la calidad ni
+              // imponemos un máximo de dimensiones a la evidencia tomada.
+              final picked = await ImagePicker().pickImage(source: source);
               if (picked != null) photos.add(await picked.readAsBytes());
             } else {
               final picked = await FilePicker.platform.pickFiles(type: FileType.image, allowMultiple: true, withData: true);
