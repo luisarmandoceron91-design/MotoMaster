@@ -2500,10 +2500,18 @@ class _ServiceLaborDraft {
       price = TextEditingController(text: _moneyInput(price));
   final TextEditingController description;
   final TextEditingController price;
-  ClientServiceLaborLine toLine() => ClientServiceLaborLine(
-    description: description.text.trim(),
-    priceCents: _moneyValue(price.text) * 100,
-  );
+  ClientServiceLaborLine toLine() {
+    final amount = _moneyValue(price.text);
+    return ClientServiceLaborLine(
+      // Si el administrador registra solo el valor, el trabajo igualmente
+      // debe cobrarse. Se conserva un nombre claro en la orden del cliente.
+      description: description.text.trim().isEmpty && amount > 0
+          ? 'Mano de obra'
+          : description.text.trim(),
+      priceCents: amount * 100,
+    );
+  }
+
   void dispose() {
     description.dispose();
     price.dispose();
@@ -2863,7 +2871,7 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
               .toList();
           final cleanLabor = laborRows
               .map((row) => row.toLine())
-              .where((row) => row.description.isNotEmpty)
+              .where((row) => row.description.isNotEmpty || row.priceCents > 0)
               .toList();
           final partsTotal = cleanParts.fold<int>(
             0,

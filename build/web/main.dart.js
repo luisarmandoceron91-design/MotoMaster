@@ -140887,7 +140887,9 @@ r=s.d
 r.fx$=q
 r.fr$=0}}
 A.pG.prototype={
-BO(){return new A.h8(B.j.K(this.a.a.a),A.bEW(this.b.a.a)*100)}}
+BO(){var s=A.bEW(this.b.a.a),r=B.j.K(this.a.a.a)
+if(r.length===0&&s>0)r="Mano de obra"
+return new A.h8(r,s*100)}}
 A.Vc.prototype={
 a2(){return new A.Vd(new A.tw(),B.fh,B.mK)}}
 A.Vd.prototype={
@@ -141299,7 +141301,7 @@ A.bod.prototype={
 $1(a){return a.BO()},
 $S:235}
 A.bok.prototype={
-$1(a){return a.a.length!==0},
+$1(a){return a.a.length!==0||a.b>0},
 $S:174}
 A.bol.prototype={
 $2(a,b){return a+b.c*b.d},
