@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:printing/printing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/auth/admin_auth_controller.dart';
@@ -4102,11 +4103,13 @@ class _VehicleServiceCard extends StatelessWidget {
     required this.item,
     required this.accent,
     required this.onDetails,
+    this.onDelete,
   });
 
   final ClientAppointment item;
   final Color accent;
   final VoidCallback onDetails;
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -4192,6 +4195,15 @@ class _VehicleServiceCard extends StatelessWidget {
                 item.serviceReport.published ? 'Ver detalles' : 'Ver estado',
               ),
             ),
+            if (onDelete != null)
+              IconButton(
+                tooltip: 'Quitar tarjeta del historial',
+                onPressed: onDelete,
+                icon: const Icon(
+                  Icons.delete_outline_rounded,
+                  color: Color(0xFFFF7A7F),
+                ),
+              ),
           ],
         ),
       ],
@@ -4421,6 +4433,7 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
   late ClientProfile _profile;
   List<ClientMotorcycle> _motorcycles = const [];
   List<ClientAppointment> _appointments = const [];
+  Set<String> _hiddenServiceCardIds = const {};
   var _tab = 0;
   CommerceProduct? _productQuestion;
   var _cartItemCount = 0;
@@ -4530,20 +4543,60 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
   }
 
   Future<void> _reload() async {
-    final motorcycles = await _store.listMotorcycles(
-      widget.workshop.id,
-      _clientId,
-    );
-    final appointments = await _store.listAppointments(
-      widget.workshop.id,
-      _clientId,
-    );
+    final values = await Future.wait([
+      _store.listMotorcycles(widget.workshop.id, _clientId),
+      _store.listAppointments(widget.workshop.id, _clientId),
+      SharedPreferences.getInstance(),
+    ]);
+    final motorcycles = values[0] as List<ClientMotorcycle>;
+    final appointments = values[1] as List<ClientAppointment>;
+    final preferences = values[2] as SharedPreferences;
+    final hiddenIds =
+        preferences.getStringList(_hiddenServiceCardsPreferenceKey)?.toSet() ??
+        const <String>{};
     if (!mounted) return;
     setState(() {
       _motorcycles = motorcycles;
       _appointments = appointments;
+      _hiddenServiceCardIds = hiddenIds;
       _loading = false;
     });
+  }
+
+  String get _hiddenServiceCardsPreferenceKey =>
+      'client_hidden_service_cards_${widget.workshop.id}_$_clientId';
+
+  Future<void> _hideServiceCard(String appointmentId) async {
+    final next = {..._hiddenServiceCardIds, appointmentId};
+    setState(() => _hiddenServiceCardIds = next);
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setStringList(
+      _hiddenServiceCardsPreferenceKey,
+      next.toList(),
+    );
+  }
+
+  Future<bool> _confirmHideServiceCard(ClientAppointment appointment) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('¿Quitar esta tarjeta?'),
+        content: const Text(
+          'Se ocultará solamente de tu historial en esta pantalla. La orden y la factura seguirán guardadas de forma segura.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Quitar'),
+          ),
+        ],
+      ),
+    );
+    return confirmed ?? false;
   }
 
   /// Fuerza una consulta nueva de todos los datos visibles, incluidos el
@@ -5368,105 +5421,161 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
             .where((item) => item.motorcycleId == motorcycle.id)
             .toList()
           ..sort((a, b) => b.startsAt.compareTo(a.startsAt));
+    final visibleServices = services
+        .where((item) => !_hiddenServiceCardIds.contains(item.id))
+        .toList();
+    final protectedServiceId = services.isEmpty ? null : services.first.id;
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: const Color(0xFF151B21),
-      builder: (sheetContext) => SafeArea(
-        child: DraggableScrollableSheet(
-          initialChildSize: .86,
-          minChildSize: .52,
-          maxChildSize: .96,
-          expand: false,
-          builder: (context, scrollController) => ListView(
-            controller: scrollController,
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 30),
-            children: [
-              const _Handle(),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Container(
-                    width: 54,
-                    height: 54,
-                    decoration: BoxDecoration(
-                      color: widget.brand.accentColor.withValues(alpha: .14),
-                      borderRadius: BorderRadius.circular(13),
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) => SafeArea(
+          child: DraggableScrollableSheet(
+            initialChildSize: .86,
+            minChildSize: .52,
+            maxChildSize: .96,
+            expand: false,
+            builder: (context, scrollController) => ListView(
+              controller: scrollController,
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 30),
+              children: [
+                const _Handle(),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Container(
+                      width: 54,
+                      height: 54,
+                      decoration: BoxDecoration(
+                        color: widget.brand.accentColor.withValues(alpha: .14),
+                        borderRadius: BorderRadius.circular(13),
+                      ),
+                      child: Icon(
+                        Icons.two_wheeler_rounded,
+                        color: widget.brand.accentColor,
+                        size: 31,
+                      ),
                     ),
-                    child: Icon(
-                      Icons.two_wheeler_rounded,
-                      color: widget.brand.accentColor,
-                      size: 31,
-                    ),
-                  ),
-                  const SizedBox(width: 13),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          motorcycle.displayName,
-                          style: const TextStyle(
-                            fontSize: 23,
-                            fontWeight: FontWeight.w900,
+                    const SizedBox(width: 13),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            motorcycle.displayName,
+                            style: const TextStyle(
+                              fontSize: 23,
+                              fontWeight: FontWeight.w900,
+                            ),
                           ),
-                        ),
-                        Text(
-                          [
-                            motorcycle.plate,
-                            motorcycle.year,
-                            motorcycle.color,
-                          ].where((value) => value.isNotEmpty).join(' · '),
-                          style: const TextStyle(color: Color(0xFFBAC3CC)),
-                        ),
-                      ],
+                          Text(
+                            [
+                              motorcycle.plate,
+                              motorcycle.year,
+                              motorcycle.color,
+                            ].where((value) => value.isNotEmpty).join(' · '),
+                            style: const TextStyle(color: Color(0xFFBAC3CC)),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
-              const Text(
-                'Seguimiento del servicio',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                'El avance se actualiza cuando el taller registra cada etapa.',
-                style: TextStyle(color: Color(0xFFC0C7CE)),
-              ),
-              const SizedBox(height: 14),
-              if (services.isEmpty)
-                Container(
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF20272E),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFF3A444E)),
-                  ),
-                  child: const Text(
-                    'Esta moto todavía no tiene servicios en este taller. Agenda una cita para iniciar el seguimiento.',
-                    style: TextStyle(color: Color(0xFFC4CBD2)),
-                  ),
-                )
-              else
-                for (final service in services)
-                  _VehicleServiceCard(
-                    item: service,
-                    accent: widget.brand.accentColor,
-                    onDetails: () => _showServiceDetails(service),
-                  ),
-              const SizedBox(height: 6),
-              OutlinedButton.icon(
-                onPressed: () => _showBooking(null, null, null, motorcycle),
-                icon: const Icon(Icons.calendar_month_outlined),
-                label: const Text('Agendar un nuevo servicio'),
-              ),
-            ],
+                  ],
+                ),
+                const SizedBox(height: 20),
+                const Text(
+                  'Seguimiento del servicio',
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'El avance se actualiza cuando el taller registra cada etapa.',
+                  style: TextStyle(color: Color(0xFFC0C7CE)),
+                ),
+                const SizedBox(height: 14),
+                if (visibleServices.isEmpty)
+                  Container(
+                    padding: const EdgeInsets.all(18),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF20272E),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFF3A444E)),
+                    ),
+                    child: const Text(
+                      'Esta moto todavía no tiene servicios en este taller. Agenda una cita para iniciar el seguimiento.',
+                      style: TextStyle(color: Color(0xFFC4CBD2)),
+                    ),
+                  )
+                else
+                  for (final service in visibleServices)
+                    _dismissibleServiceCard(
+                      service: service,
+                      canRemove:
+                          service.id != protectedServiceId && !service.isOpen,
+                      child: _VehicleServiceCard(
+                        item: service,
+                        accent: widget.brand.accentColor,
+                        onDetails: () => _showServiceDetails(service),
+                        onDelete:
+                            service.id != protectedServiceId && !service.isOpen
+                            ? () async {
+                                if (!await _confirmHideServiceCard(service))
+                                  return;
+                                await _hideServiceCard(service.id);
+                                if (mounted) {
+                                  setSheetState(
+                                    () => visibleServices.remove(service),
+                                  );
+                                }
+                              }
+                            : null,
+                      ),
+                    ),
+                const SizedBox(height: 6),
+                OutlinedButton.icon(
+                  onPressed: () => _showBooking(null, null, null, motorcycle),
+                  icon: const Icon(Icons.calendar_month_outlined),
+                  label: const Text('Agendar un nuevo servicio'),
+                ),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
+
+  Widget _dismissibleServiceCard({
+    required ClientAppointment service,
+    required bool canRemove,
+    required Widget child,
+  }) {
+    if (!canRemove) return child;
+    return Dismissible(
+      key: ValueKey('client-service-card-${service.id}'),
+      direction: DismissDirection.horizontal,
+      background: _removeCardBackground(Alignment.centerLeft),
+      secondaryBackground: _removeCardBackground(Alignment.centerRight),
+      confirmDismiss: (_) => _confirmHideServiceCard(service),
+      onDismissed: (_) => _hideServiceCard(service.id),
+      child: child,
+    );
+  }
+
+  Widget _removeCardBackground(Alignment alignment) => Container(
+    margin: const EdgeInsets.only(bottom: 10),
+    padding: const EdgeInsets.symmetric(horizontal: 22),
+    alignment: alignment,
+    decoration: BoxDecoration(
+      color: const Color(0xFFD94A54),
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: const Icon(
+      Icons.delete_outline_rounded,
+      color: Colors.white,
+      size: 28,
+    ),
+  );
 
   Future<void> _showMotorcycle() async {
     final brand = TextEditingController();
