@@ -4013,66 +4013,187 @@ class _MotorcycleCard extends StatelessWidget {
     required this.item,
     required this.accent,
     this.onBook,
+    this.onTap,
   });
   final ClientMotorcycle item;
   final Color accent;
   final VoidCallback? onBook;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    onTap: onTap,
+    behavior: HitTestBehavior.opaque,
+    child: Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: const Color(0xEE191B1E),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: const Color(0xFF373A40)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 62,
+                height: 62,
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: .12),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(Icons.two_wheeler_rounded, color: accent, size: 34),
+              ),
+              const SizedBox(width: 15),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.displayName,
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    Text(
+                      [
+                        item.plate,
+                        item.year,
+                        item.color,
+                      ].where((value) => value.isNotEmpty).join(' · '),
+                      style: const TextStyle(color: Color(0xFFABB0B6)),
+                    ),
+                  ],
+                ),
+              ),
+              if (onTap != null)
+                Icon(Icons.chevron_right_rounded, color: accent, size: 30),
+            ],
+          ),
+          if (onTap != null) ...[
+            const SizedBox(height: 11),
+            Text(
+              'Toca la moto para ver el seguimiento del servicio',
+              style: TextStyle(
+                color: accent,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+          if (onBook != null) ...[
+            const SizedBox(height: 14),
+            OutlinedButton.icon(
+              onPressed: onBook,
+              icon: const Icon(Icons.calendar_month_outlined),
+              label: const Text('Agendar cita con esta moto'),
+            ),
+          ],
+        ],
+      ),
+    ),
+  );
+}
+
+class _VehicleServiceCard extends StatelessWidget {
+  const _VehicleServiceCard({
+    required this.item,
+    required this.accent,
+    required this.onDetails,
+  });
+
+  final ClientAppointment item;
+  final Color accent;
+  final VoidCallback onDetails;
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(18),
+    margin: const EdgeInsets.only(bottom: 10),
+    padding: const EdgeInsets.all(15),
     decoration: BoxDecoration(
-      color: const Color(0xEE191B1E),
-      borderRadius: BorderRadius.circular(8),
-      border: Border.all(color: const Color(0xFF373A40)),
+      color: const Color(0xFF1C2228),
+      borderRadius: BorderRadius.circular(12),
+      border: Border.all(
+        color: item.serviceReport.published
+            ? accent.withValues(alpha: .62)
+            : const Color(0xFF3B434C),
+      ),
     ),
     child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
             Container(
-              width: 62,
-              height: 62,
+              width: 42,
+              height: 42,
               decoration: BoxDecoration(
-                color: accent.withValues(alpha: .12),
-                borderRadius: BorderRadius.circular(8),
+                color: accent.withValues(alpha: .15),
+                borderRadius: BorderRadius.circular(10),
               ),
-              child: Icon(Icons.two_wheeler_rounded, color: accent, size: 34),
+              child: Icon(Icons.build_circle_outlined, color: accent),
             ),
-            const SizedBox(width: 15),
+            const SizedBox(width: 11),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    item.displayName,
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w900,
-                    ),
+                    item.serviceType,
+                    style: const TextStyle(fontWeight: FontWeight.w900),
                   ),
+                  const SizedBox(height: 2),
                   Text(
-                    [
-                      item.plate,
-                      item.year,
-                      item.color,
-                    ].where((value) => value.isNotEmpty).join(' · '),
-                    style: const TextStyle(color: Color(0xFFABB0B6)),
+                    '${_date(item.date)} · ${_formatTime12h(item.time)}',
+                    style: const TextStyle(
+                      color: Color(0xFFB8C0C8),
+                      fontSize: 12,
+                    ),
                   ),
                 ],
               ),
             ),
+            _StatusPill(
+              label: item.isCancelled ? 'Cancelada' : item.serviceStage,
+              color: item.isCancelled ? const Color(0xFFFF6268) : accent,
+            ),
           ],
         ),
-        if (onBook != null) ...[
-          const SizedBox(height: 14),
-          OutlinedButton.icon(
-            onPressed: onBook,
-            icon: const Icon(Icons.calendar_month_outlined),
-            label: const Text('Agendar cita con esta moto'),
-          ),
-        ],
+        const SizedBox(height: 14),
+        if (!item.isCancelled)
+          _ServiceProgress(stage: item.serviceStage, accent: accent),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Icon(
+              item.serviceReport.published
+                  ? Icons.verified_outlined
+                  : Icons.pending_outlined,
+              color: item.serviceReport.published
+                  ? accent
+                  : const Color(0xFFB6BDC5),
+              size: 18,
+            ),
+            const SizedBox(width: 7),
+            Expanded(
+              child: Text(
+                item.serviceReport.published
+                    ? 'Orden detallada publicada por el taller'
+                    : 'El taller aún no ha publicado la orden detallada',
+                style: const TextStyle(color: Color(0xFFC4CBD2), fontSize: 12),
+              ),
+            ),
+            TextButton.icon(
+              onPressed: onDetails,
+              icon: const Icon(Icons.article_outlined, size: 18),
+              label: Text(
+                item.serviceReport.published ? 'Ver detalles' : 'Ver estado',
+              ),
+            ),
+          ],
+        ),
       ],
     ),
   );
@@ -5229,12 +5350,123 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
               item: item,
               accent: widget.brand.accentColor,
               onBook: () => _showBooking(null, null, null, item),
+              onTap: () => _showMotorcycleTracking(item),
             ),
             const SizedBox(height: 12),
           ],
       ],
     ),
   );
+
+  Future<void> _showMotorcycleTracking(ClientMotorcycle motorcycle) async {
+    // Se consulta de nuevo antes de abrir la ficha para reflejar el avance
+    // publicado por el administrador desde otro equipo.
+    await _reload();
+    if (!mounted) return;
+    final services =
+        _appointments
+            .where((item) => item.motorcycleId == motorcycle.id)
+            .toList()
+          ..sort((a, b) => b.startsAt.compareTo(a.startsAt));
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF151B21),
+      builder: (sheetContext) => SafeArea(
+        child: DraggableScrollableSheet(
+          initialChildSize: .86,
+          minChildSize: .52,
+          maxChildSize: .96,
+          expand: false,
+          builder: (context, scrollController) => ListView(
+            controller: scrollController,
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 30),
+            children: [
+              const _Handle(),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Container(
+                    width: 54,
+                    height: 54,
+                    decoration: BoxDecoration(
+                      color: widget.brand.accentColor.withValues(alpha: .14),
+                      borderRadius: BorderRadius.circular(13),
+                    ),
+                    child: Icon(
+                      Icons.two_wheeler_rounded,
+                      color: widget.brand.accentColor,
+                      size: 31,
+                    ),
+                  ),
+                  const SizedBox(width: 13),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          motorcycle.displayName,
+                          style: const TextStyle(
+                            fontSize: 23,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                        Text(
+                          [
+                            motorcycle.plate,
+                            motorcycle.year,
+                            motorcycle.color,
+                          ].where((value) => value.isNotEmpty).join(' · '),
+                          style: const TextStyle(color: Color(0xFFBAC3CC)),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+              const Text(
+                'Seguimiento del servicio',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'El avance se actualiza cuando el taller registra cada etapa.',
+                style: TextStyle(color: Color(0xFFC0C7CE)),
+              ),
+              const SizedBox(height: 14),
+              if (services.isEmpty)
+                Container(
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF20272E),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFF3A444E)),
+                  ),
+                  child: const Text(
+                    'Esta moto todavía no tiene servicios en este taller. Agenda una cita para iniciar el seguimiento.',
+                    style: TextStyle(color: Color(0xFFC4CBD2)),
+                  ),
+                )
+              else
+                for (final service in services)
+                  _VehicleServiceCard(
+                    item: service,
+                    accent: widget.brand.accentColor,
+                    onDetails: () => _showServiceDetails(service),
+                  ),
+              const SizedBox(height: 6),
+              OutlinedButton.icon(
+                onPressed: () => _showBooking(null, null, null, motorcycle),
+                icon: const Icon(Icons.calendar_month_outlined),
+                label: const Text('Agendar un nuevo servicio'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   Future<void> _showMotorcycle() async {
     final brand = TextEditingController();
