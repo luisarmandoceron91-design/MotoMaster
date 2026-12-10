@@ -2439,6 +2439,9 @@ int _moneyValue(String value) =>
     int.tryParse(value.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
 
 String _moneyInput(int value) {
+  // Un campo sin valor no debe sugerir que el precio es cero: el
+  // administrador escribe el precio real directamente en la tabla.
+  if (value <= 0) return '';
   final raw = value.toString();
   final buffer = StringBuffer();
   for (var index = 0; index < raw.length; index++) {
