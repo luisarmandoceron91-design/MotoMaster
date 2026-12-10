@@ -2534,6 +2534,7 @@ class _WorkshopServicePanel extends StatefulWidget {
 class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
   final _store = ClientServiceStore();
   List<ClientAppointment> _appointments = const [];
+  List<ClientAppointment> _deliveredAppointments = const [];
   List<WorkshopMechanic> _mechanics = const [];
   String? _selectedServiceId;
 
@@ -2557,11 +2558,17 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
     ]);
     if (!mounted) return;
     setState(() {
+      final allAppointments = results[0] as List<ClientAppointment>;
       // Una moto entregada pertenece al historial del cliente, no a la
       // agenda operativa. Así no puede volver a aceptarse ni asignarse.
-      _appointments = (results[0] as List<ClientAppointment>)
+      _appointments = allAppointments
           .where((item) => item.isOpen)
           .toList(growable: false);
+      _deliveredAppointments =
+          allAppointments
+              .where((item) => item.serviceStage == 'Entregada')
+              .toList()
+            ..sort((a, b) => b.startsAt.compareTo(a.startsAt));
       _mechanics = results[1] as List<WorkshopMechanic>;
       _selectedServiceId ??= _appointments.isEmpty
           ? null
@@ -3712,6 +3719,7 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
     'En diagnóstico' => const Color(0xFF46A6FF),
     'En reparación' => const Color(0xFF12CFE0),
     'Lista para entregar' => const Color(0xFF20C77A),
+    'Entregada' => const Color(0xFF65E878),
     'Pruebas finales' => const Color(0xFFA96DFF),
     _ => const Color(0xFFFFB020),
   };
@@ -3744,6 +3752,187 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
       mechanicName: item.mechanicName,
     );
     await _load();
+  }
+
+  Future<void> _confirmDelivery(ClientAppointment item) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Confirmar entrega de moto'),
+        content: Text(
+          '¿Confirmas que ${item.motorcycleName} fue entregada al cliente? El cliente verá el estado “Entregada” y la orden quedará registrada en el historial del taller.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton.icon(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            icon: const Icon(Icons.assignment_turned_in_rounded),
+            label: const Text('Confirmar entrega'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) await _changeServiceStage(item, 'Entregada');
+  }
+
+  Future<void> _showDeliveredRegistry() => showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: const Color(0xFF1B2229),
+    builder: (context) => SafeArea(
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+        children: [
+          Center(
+            child: Container(
+              width: 38,
+              height: 4,
+              margin: const EdgeInsets.only(bottom: 18),
+              decoration: BoxDecoration(
+                color: const Color(0xFF9AA5B0),
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+          ),
+          const Text(
+            'Registro de motos entregadas',
+            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
+          ),
+          const SizedBox(height: 5),
+          const Text(
+            'Servicios finalizados y entregados al cliente.',
+            style: TextStyle(color: Color(0xFFB5BEC8)),
+          ),
+          const SizedBox(height: 16),
+          for (final item in _deliveredAppointments)
+            Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFF242C34),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFF3A4652)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.assignment_turned_in_rounded,
+                    color: Color(0xFF65E878),
+                  ),
+                  const SizedBox(width: 11),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          item.motorcycleName,
+                          style: const TextStyle(fontWeight: FontWeight.w900),
+                        ),
+                        Text(
+                          '${item.clientName.isEmpty ? 'Cliente' : item.clientName} · ${_agendaDate(item.date)}',
+                          style: const TextStyle(
+                            color: Color(0xFFB5BEC8),
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (_canDeleteDelivered(item))
+                    IconButton(
+                      tooltip: 'Eliminar entrega antigua',
+                      onPressed: () => _deleteDeliveredRecord(item),
+                      icon: const Icon(
+                        Icons.delete_outline_rounded,
+                        color: Color(0xFFFF747B),
+                      ),
+                    )
+                  else
+                    const Text(
+                      'Protegida 7 días',
+                      style: TextStyle(color: Color(0xFFAEB8C2), fontSize: 11),
+                    ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF65E878).withValues(alpha: .14),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: const Text(
+                      'Entregada',
+                      style: TextStyle(
+                        color: Color(0xFF65E878),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
+
+  bool _canDeleteDelivered(ClientAppointment item) =>
+      DateTime.now().difference(item.updatedAt ?? item.startsAt) >=
+      const Duration(days: 7);
+
+  Future<void> _deleteDeliveredRecord(ClientAppointment item) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Eliminar entrega antigua'),
+        content: Text(
+          'Se eliminará el registro de ${item.motorcycleName}, su orden y su factura. Esta acción no se puede deshacer.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton.icon(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFD94A54),
+            ),
+            icon: const Icon(Icons.delete_forever_outlined),
+            label: const Text('Eliminar definitivamente'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await _store.deleteDeliveredAppointment(item);
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      await _load();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Entrega antigua eliminada.')),
+      );
+    } on DeliveredAppointmentDeletionNotAllowedException {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Esta entrega estará protegida durante 7 días.'),
+          ),
+        );
+      }
+    } on AppointmentPersistenceException {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No se pudo eliminar la entrega.')),
+        );
+      }
+    }
   }
 
   @override
@@ -3826,6 +4015,18 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
               'Listas para entregar',
               ready,
               const Color(0xFF20C77A),
+            ),
+            InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: _deliveredAppointments.isEmpty
+                  ? null
+                  : _showDeliveredRegistry,
+              child: _serviceMetric(
+                Icons.assignment_turned_in_rounded,
+                'Entregadas',
+                _deliveredAppointments.length,
+                const Color(0xFF65E878),
+              ),
             ),
           ],
         ),
@@ -4137,6 +4338,16 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
                   icon: const Icon(Icons.verified_rounded),
                   label: const Text('Marcar lista para entregar'),
                 ),
+              if (item.serviceStage == 'Lista para entregar')
+                FilledButton.icon(
+                  onPressed: () => _confirmDelivery(item),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF65E878),
+                    foregroundColor: Colors.black,
+                  ),
+                  icon: const Icon(Icons.assignment_turned_in_rounded),
+                  label: const Text('Confirmar entrega al cliente'),
+                ),
             ],
           ),
         ],
@@ -4206,6 +4417,7 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
       'En reparación',
       'Pruebas finales',
       'Lista para entregar',
+      'Entregada',
     ];
     final current = stages
         .indexOf(item.serviceStage)

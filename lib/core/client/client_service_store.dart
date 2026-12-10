@@ -29,6 +29,10 @@ class AppointmentPersistenceException implements Exception {
   const AppointmentPersistenceException();
 }
 
+class DeliveredAppointmentDeletionNotAllowedException implements Exception {
+  const DeliveredAppointmentDeletionNotAllowedException();
+}
+
 class AppointmentAlreadyExistsException implements Exception {
   const AppointmentAlreadyExistsException();
 }
@@ -811,6 +815,40 @@ class ClientServiceStore {
     await preferences.setString(
       'client_appointments_${_scope(appointment.workshopId, appointment.clientId)}',
       jsonEncode(scoped.map((item) => item.toMap()).toList()),
+    );
+    revision.value++;
+  }
+
+  /// El historial se conserva durante la primera semana posterior a la
+  /// entrega. Después, el dueño del taller puede depurar entregas antiguas.
+  Future<void> deleteDeliveredAppointment(ClientAppointment appointment) async {
+    final deliveredAt = appointment.updatedAt ?? appointment.startsAt;
+    if (appointment.serviceStage != 'Entregada' ||
+        DateTime.now().difference(deliveredAt) < const Duration(days: 7)) {
+      throw const DeliveredAppointmentDeletionNotAllowedException();
+    }
+    final preferences = await SharedPreferences.getInstance();
+    final cloud = _cloudClient(appointment.workshopId, null);
+    if (cloud != null) {
+      try {
+        await cloud.from('appointments').delete().eq('id', appointment.id);
+      } catch (_) {
+        throw const AppointmentPersistenceException();
+      }
+    }
+    final global = await _listGlobalAppointments(preferences)
+      ..removeWhere((item) => item.id == appointment.id);
+    await _saveGlobalAppointments(preferences, global);
+    final scoped = await listAppointments(
+      appointment.workshopId,
+      appointment.clientId,
+    );
+    scoped.removeWhere((item) => item.id == appointment.id);
+    await _saveAppointments(
+      preferences,
+      appointment.workshopId,
+      appointment.clientId,
+      scoped,
     );
     revision.value++;
   }
