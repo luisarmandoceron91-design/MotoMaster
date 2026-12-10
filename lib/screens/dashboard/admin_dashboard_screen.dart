@@ -3472,19 +3472,9 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
         .toList();
     final finalLabor = laborRows
         .map((row) => row.toLine())
-        .where((row) => row.description.isNotEmpty)
+        .where((row) => row.description.isNotEmpty || row.priceCents > 0)
         .toList();
-    if (saved != true ||
-        mechanic.text.trim().isEmpty ||
-        diagnosis.text.trim().isEmpty) {
-      if (saved == true && mounted)
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Completa el mecánico y el diagnóstico antes de publicar.',
-            ),
-          ),
-        );
+    if (saved != true) {
       for (final row in partRows) {
         row.dispose();
       }
@@ -3496,14 +3486,22 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
       diagnosis.dispose();
       return false;
     }
+    final effectiveMechanic = mechanic.text.trim().isNotEmpty
+        ? mechanic.text.trim()
+        : (appointment.mechanicName.trim().isNotEmpty
+              ? appointment.mechanicName.trim()
+              : 'Por asignar');
+    final effectiveDiagnosis = diagnosis.text.trim().isNotEmpty
+        ? diagnosis.text.trim()
+        : 'Sin novedades registradas.';
     try {
       await _store.saveServiceReport(
         appointment,
         ClientServiceReport(
           published: true,
           mileage: mileage.text.trim(),
-          mechanicName: mechanic.text.trim(),
-          diagnosis: diagnosis.text.trim(),
+          mechanicName: effectiveMechanic,
+          diagnosis: effectiveDiagnosis,
           parts: finalParts,
           labor: finalLabor,
           photosBase64: photos.map(base64Encode).toList(),
