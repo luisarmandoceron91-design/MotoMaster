@@ -3,11 +3,13 @@ import 'dart:typed_data';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import '../access/developer_document_signature.dart';
 import 'commerce_models.dart';
 import 'inventory_models.dart';
 
 class CommerceReceiptService {
   Future<Uint8List> build(CommerceOrder order) async {
+    final signature = await DeveloperDocumentSignature.load();
     final document = pw.Document();
     document.addPage(
       pw.MultiPage(
@@ -62,6 +64,7 @@ class CommerceReceiptService {
               'Este documento confirma el pago y la orden. No reemplaza la factura electrónica validada por la DIAN cuando el vendedor está obligado a expedirla.',
               style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700),
             ),
+          ..._signatureFooter(signature),
         ],
       ),
     );
@@ -69,6 +72,7 @@ class CommerceReceiptService {
   }
 
   Future<Uint8List> buildPointOfSale(PointOfSaleTicket ticket) async {
+    final signature = await DeveloperDocumentSignature.load();
     final document = pw.Document();
     document.addPage(
       pw.MultiPage(
@@ -155,6 +159,7 @@ class CommerceReceiptService {
             'Este comprobante registra la venta y el pago. Cuando el vendedor esté obligado a facturar electrónicamente, el documento fiscal definitivo debe ser validado mediante un proveedor autorizado por la DIAN.',
             style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700),
           ),
+          ..._signatureFooter(signature),
         ],
       ),
     );
@@ -173,6 +178,26 @@ class CommerceReceiptService {
       ],
     ),
   );
+
+  List<pw.Widget> _signatureFooter(DeveloperDocumentSignature signature) {
+    if (!signature.enabled) return const [];
+    return [
+      pw.SizedBox(height: 12),
+      pw.Divider(),
+      pw.Center(
+        child: pw.Text(
+          'Aplicación desarrollada por ${signature.name}',
+          style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold),
+        ),
+      ),
+      pw.Center(
+        child: pw.Text(
+          '${signature.title} · ${signature.contact}',
+          style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700),
+        ),
+      ),
+    ];
+  }
 
   String _date(DateTime value) =>
       '${value.day.toString().padLeft(2, '0')}/${value.month.toString().padLeft(2, '0')}/${value.year}';

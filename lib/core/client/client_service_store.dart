@@ -831,7 +831,10 @@ class ClientServiceStore {
     final cloud = _cloudClient(appointment.workshopId, null);
     if (cloud != null) {
       try {
-        await cloud.from('appointments').delete().eq('id', appointment.id);
+        await cloud.rpc(
+          'delete_delivered_appointment',
+          params: {'target_appointment_id': appointment.id},
+        );
       } catch (_) {
         throw const AppointmentPersistenceException();
       }

@@ -4003,9 +4003,9 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
               label: const Text('Imprimir'),
             ),
             TextButton.icon(
-              onPressed: () => _shareServiceReport(item),
-              icon: const Icon(Icons.share_outlined, size: 18),
-              label: const Text('Compartir'),
+              onPressed: () => _sendServiceReportToClient(item),
+              icon: const Icon(Icons.send_outlined, size: 18),
+              label: const Text('Enviar al cliente'),
             ),
             if (_canDeleteDelivered(item))
               IconButton(
@@ -4041,6 +4041,133 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
     );
   }
 
+  /// Abre el directorio del taller para que el administrador elija al cliente
+  /// antes de enviarle el PDF directamente por el chat interno.
+  Future<void> _sendServiceReportToClient(ClientAppointment item) async {
+    List<WorkshopClientRecord> clients;
+    try {
+      clients = await WorkshopClientsService().list(widget.workshopId);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No fue posible cargar los clientes.')),
+        );
+      }
+      return;
+    }
+    if (!mounted) return;
+    final search = TextEditingController(text: item.clientName);
+    final selected = await showModalBottomSheet<WorkshopClientRecord>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF151B21),
+      builder: (sheetContext) => SafeArea(
+        child: StatefulBuilder(
+          builder: (context, setSheetState) {
+            final query = search.text.trim().toLowerCase();
+            final matches = clients.where((client) {
+              final searchable =
+                  '${client.fullName} ${client.email} ${client.phone}'.toLowerCase();
+              return query.isEmpty || searchable.contains(query);
+            }).toList();
+            return SizedBox(
+              height: MediaQuery.sizeOf(context).height * .72,
+              child: Column(
+                children: [
+                  Container(
+                    width: 42,
+                    height: 4,
+                    margin: const EdgeInsets.only(top: 12, bottom: 14),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF9FAAB6),
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                  ),
+                  const ListTile(
+                    leading: Icon(Icons.person_search_outlined),
+                    title: Text(
+                      'Enviar soporte a un cliente',
+                      style: TextStyle(fontWeight: FontWeight.w900),
+                    ),
+                    subtitle: Text('Busca por nombre, correo o teléfono.'),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 4, 18, 10),
+                    child: TextField(
+                      controller: search,
+                      autofocus: true,
+                      onChanged: (_) => setSheetState(() {}),
+                      decoration: const InputDecoration(
+                        prefixIcon: Icon(Icons.search_rounded),
+                        hintText: 'Buscar cliente…',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: matches.isEmpty
+                        ? const Center(child: Text('No encontramos clientes.'))
+                        : ListView.separated(
+                            itemCount: matches.length,
+                            separatorBuilder: (_, _) => const Divider(height: 1),
+                            itemBuilder: (_, index) {
+                              final client = matches[index];
+                              return ListTile(
+                                leading: CircleAvatar(
+                                  child: Text(
+                                    client.fullName.isEmpty
+                                        ? 'C'
+                                        : client.fullName[0].toUpperCase(),
+                                  ),
+                                ),
+                                title: Text(client.fullName),
+                                subtitle: Text(
+                                  [client.email, client.phone]
+                                      .where((value) => value.isNotEmpty)
+                                      .join(' · '),
+                                ),
+                                trailing: const Icon(Icons.send_outlined),
+                                onTap: () => Navigator.pop(sheetContext, client),
+                              );
+                            },
+                          ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
+    search.dispose();
+    if (selected == null || !mounted) return;
+    try {
+      final bytes = await _serviceReportPdf(item);
+      final chat = ChatRepository();
+      final conversationId = await chat.openWorkshopConversation(
+        workshopId: widget.workshopId,
+        clientId: selected.userId,
+      );
+      await chat.sendAttachment(
+        conversationId: conversationId,
+        bytes: bytes,
+        fileName: 'orden_servicio_${item.id}.pdf',
+        mimeType: 'application/pdf',
+        body: 'Te compartimos el soporte del servicio de ${item.motorcycleName}.',
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Soporte enviado a ${selected.fullName}.')),
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No fue posible enviar el soporte.')),
+        );
+      }
+    }
+  }
+
   Future<void> _showHistoryDetails(
     ClientAppointment item,
   ) => showModalBottomSheet<void>(
@@ -4069,10 +4196,21 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
             const SizedBox(height: 16),
             _serviceReportArea(item, item.serviceReport),
             const SizedBox(height: 16),
-            FilledButton.icon(
-              onPressed: () => _shareServiceReport(item),
-              icon: const Icon(Icons.download_outlined),
-              label: const Text('Descargar o compartir factura'),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                FilledButton.icon(
+                  onPressed: () => _sendServiceReportToClient(item),
+                  icon: const Icon(Icons.send_outlined),
+                  label: const Text('Enviar al cliente'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => _shareServiceReport(item),
+                  icon: const Icon(Icons.share_outlined),
+                  label: const Text('Compartir'),
+                ),
+              ],
             ),
           ],
         ),

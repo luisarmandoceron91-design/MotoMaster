@@ -330,6 +330,25 @@ class AdminAuthController extends ChangeNotifier {
     if (results.any((saved) => !saved)) {
       return 'No fue posible guardar la configuración del propietario.';
     }
+    if (ApiClient.cloudEnabled && ApiClient().isInitialized) {
+      final contactParts = <String>{
+        if (publicContact.trim().isNotEmpty) publicContact.trim(),
+        if (phone.trim().isNotEmpty) phone.trim(),
+      };
+      try {
+        await ApiClient().client.rpc(
+          'owner_update_developer_document_signature',
+          params: {
+            'new_enabled': documentCreditEnabled,
+            'new_name': fullName.trim().isEmpty ? username : fullName.trim(),
+            'new_title': professionalTitle.trim(),
+            'new_contact': contactParts.join(' · '),
+          },
+        );
+      } catch (_) {
+        return 'No se pudo sincronizar la firma documental con la nube.';
+      }
+    }
     _professionalTitle = professionalTitle.trim();
     _publicContact = publicContact.trim();
     _documentCreditEnabled = documentCreditEnabled;

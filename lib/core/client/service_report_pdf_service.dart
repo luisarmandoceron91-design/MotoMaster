@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import '../access/developer_document_signature.dart';
 import '../commerce/commerce_models.dart';
 import 'client_service_store.dart';
 
@@ -13,6 +14,7 @@ class ServiceReportPdfService {
     required String workshopName,
   }) async {
     final report = appointment.serviceReport;
+    final signature = await DeveloperDocumentSignature.load();
     final document = pw.Document();
     document.addPage(
       pw.MultiPage(
@@ -77,6 +79,22 @@ class ServiceReportPdfService {
             'Este documento fue publicado por el taller. Los valores están expresados en pesos colombianos.',
             style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700),
           ),
+          if (signature.enabled) ...[
+            pw.SizedBox(height: 12),
+            pw.Divider(),
+            pw.Center(
+              child: pw.Text(
+                'Aplicación desarrollada por ${signature.name}',
+                style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold),
+              ),
+            ),
+            pw.Center(
+              child: pw.Text(
+                '${signature.title} · ${signature.contact}',
+                style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700),
+              ),
+            ),
+          ],
         ],
       ),
     );
