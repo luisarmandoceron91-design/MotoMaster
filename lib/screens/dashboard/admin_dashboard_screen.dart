@@ -4067,7 +4067,8 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
             final query = search.text.trim().toLowerCase();
             final matches = clients.where((client) {
               final searchable =
-                  '${client.fullName} ${client.email} ${client.phone}'.toLowerCase();
+                  '${client.fullName} ${client.email} ${client.phone}'
+                      .toLowerCase();
               return query.isEmpty || searchable.contains(query);
             }).toList();
             return SizedBox(
@@ -4109,7 +4110,8 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
                         ? const Center(child: Text('No encontramos clientes.'))
                         : ListView.separated(
                             itemCount: matches.length,
-                            separatorBuilder: (_, _) => const Divider(height: 1),
+                            separatorBuilder: (_, _) =>
+                                const Divider(height: 1),
                             itemBuilder: (_, index) {
                               final client = matches[index];
                               return ListTile(
@@ -4127,7 +4129,8 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
                                       .join(' · '),
                                 ),
                                 trailing: const Icon(Icons.send_outlined),
-                                onTap: () => Navigator.pop(sheetContext, client),
+                                onTap: () =>
+                                    Navigator.pop(sheetContext, client),
                               );
                             },
                           ),
@@ -4153,7 +4156,8 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
         bytes: bytes,
         fileName: 'orden_servicio_${item.id}.pdf',
         mimeType: 'application/pdf',
-        body: 'Te compartimos el soporte del servicio de ${item.motorcycleName}.',
+        body:
+            'Te compartimos el soporte del servicio de ${item.motorcycleName}.',
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -4207,8 +4211,8 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
                 ),
                 OutlinedButton.icon(
                   onPressed: () => _shareServiceReport(item),
-                  icon: const Icon(Icons.share_outlined),
-                  label: const Text('Compartir'),
+                  icon: const Icon(Icons.download_outlined),
+                  label: const Text('Descargar'),
                 ),
               ],
             ),
