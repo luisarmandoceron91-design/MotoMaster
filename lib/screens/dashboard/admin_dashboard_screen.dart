@@ -21,6 +21,7 @@ import '../../core/chat/chat_repository.dart';
 import '../../core/chat/chat_attachment_actions.dart';
 import '../../core/chat/local_chat_store.dart';
 import '../../core/client/client_service_store.dart';
+import '../../core/client/service_report_pdf_service.dart';
 import '../../core/commerce/commerce_models.dart';
 import '../../core/commerce/product_gallery.dart';
 import '../../core/commerce/commerce_receipt_service.dart';
@@ -3880,6 +3881,205 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
     ),
   );
 
+  Future<void> _showServiceHistory() async {
+    final search = TextEditingController();
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF1B2229),
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) {
+          final query = search.text.trim().toLowerCase();
+          final matches = _deliveredAppointments.where((item) {
+            final source =
+                '${item.clientName} ${item.motorcycleName} ${item.notes} ${item.serviceType}'
+                    .toLowerCase();
+            return query.isEmpty || source.contains(query);
+          }).toList();
+          return SafeArea(
+            child: DraggableScrollableSheet(
+              expand: false,
+              initialChildSize: .9,
+              minChildSize: .55,
+              maxChildSize: .96,
+              builder: (context, scrollController) => ListView(
+                controller: scrollController,
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+                children: [
+                  const Center(child: Icon(Icons.history_rounded, size: 35)),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Historial de servicios',
+                    style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900),
+                  ),
+                  const SizedBox(height: 5),
+                  const Text(
+                    'Busca por cliente, moto, placa o servicio y conserva sus soportes.',
+                    style: TextStyle(color: Color(0xFFB5BEC8)),
+                  ),
+                  const SizedBox(height: 15),
+                  TextField(
+                    controller: search,
+                    onChanged: (_) => setSheetState(() {}),
+                    decoration: const InputDecoration(
+                      hintText: 'Buscar cliente, moto o placa...',
+                      prefixIcon: Icon(Icons.search_rounded),
+                    ),
+                  ),
+                  const SizedBox(height: 15),
+                  if (matches.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Center(
+                        child: Text(
+                          'No se encontraron servicios entregados.',
+                          style: TextStyle(color: Color(0xFFB5BEC8)),
+                        ),
+                      ),
+                    )
+                  else
+                    for (final item in matches) _historyServiceCard(item),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+    search.dispose();
+  }
+
+  Widget _historyServiceCard(ClientAppointment item) => Container(
+    margin: const EdgeInsets.only(bottom: 10),
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: const Color(0xFF242C34),
+      borderRadius: BorderRadius.circular(10),
+      border: Border.all(color: const Color(0xFF3A4652)),
+    ),
+    child: Column(
+      children: [
+        Row(
+          children: [
+            const Icon(
+              Icons.assignment_turned_in_rounded,
+              color: Color(0xFF65E878),
+            ),
+            const SizedBox(width: 11),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    item.motorcycleName,
+                    style: const TextStyle(fontWeight: FontWeight.w900),
+                  ),
+                  Text(
+                    '${item.clientName.isEmpty ? 'Cliente' : item.clientName} · ${_agendaDate(item.date)}',
+                    style: const TextStyle(
+                      color: Color(0xFFB5BEC8),
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.check_circle_rounded, color: Color(0xFF65E878)),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 5,
+          runSpacing: 4,
+          children: [
+            TextButton.icon(
+              onPressed: () => _showHistoryDetails(item),
+              icon: const Icon(Icons.article_outlined, size: 18),
+              label: const Text('Ver soporte'),
+            ),
+            TextButton.icon(
+              onPressed: () => _printServiceReport(item),
+              icon: const Icon(Icons.print_outlined, size: 18),
+              label: const Text('Imprimir'),
+            ),
+            TextButton.icon(
+              onPressed: () => _shareServiceReport(item),
+              icon: const Icon(Icons.share_outlined, size: 18),
+              label: const Text('Compartir'),
+            ),
+            if (_canDeleteDelivered(item))
+              IconButton(
+                tooltip: 'Eliminar entrega antigua',
+                onPressed: () => _deleteDeliveredRecord(item),
+                icon: const Icon(
+                  Icons.delete_outline_rounded,
+                  color: Color(0xFFFF747B),
+                ),
+              ),
+          ],
+        ),
+      ],
+    ),
+  );
+
+  Future<Uint8List> _serviceReportPdf(ClientAppointment item) =>
+      ServiceReportPdfService().build(
+        appointment: item,
+        workshopName: widget.brand.name,
+      );
+
+  Future<void> _printServiceReport(ClientAppointment item) async {
+    final bytes = await _serviceReportPdf(item);
+    await Printing.layoutPdf(onLayout: (_) async => bytes);
+  }
+
+  Future<void> _shareServiceReport(ClientAppointment item) async {
+    final bytes = await _serviceReportPdf(item);
+    await Printing.sharePdf(
+      bytes: bytes,
+      filename: 'orden_servicio_${item.id}.pdf',
+    );
+  }
+
+  Future<void> _showHistoryDetails(
+    ClientAppointment item,
+  ) => showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: const Color(0xFF151B21),
+    builder: (context) => SafeArea(
+      child: DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: .85,
+        minChildSize: .55,
+        maxChildSize: .96,
+        builder: (context, scrollController) => ListView(
+          controller: scrollController,
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+          children: [
+            Text(
+              'Soporte · ${item.motorcycleName}',
+              style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              '${item.clientName.isEmpty ? 'Cliente' : item.clientName} · ${_agendaDate(item.date)}',
+              style: const TextStyle(color: Color(0xFFB5BEC8)),
+            ),
+            const SizedBox(height: 16),
+            _serviceReportArea(item, item.serviceReport),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: () => _shareServiceReport(item),
+              icon: const Icon(Icons.download_outlined),
+              label: const Text('Descargar o compartir factura'),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
   bool _canDeleteDelivered(ClientAppointment item) =>
       DateTime.now().difference(item.updatedAt ?? item.startsAt) >=
       const Duration(days: 7);
@@ -4020,7 +4220,7 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
               borderRadius: BorderRadius.circular(12),
               onTap: _deliveredAppointments.isEmpty
                   ? null
-                  : _showDeliveredRegistry,
+                  : _showServiceHistory,
               child: _serviceMetric(
                 Icons.assignment_turned_in_rounded,
                 'Entregadas',
