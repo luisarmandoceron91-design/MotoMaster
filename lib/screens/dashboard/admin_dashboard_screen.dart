@@ -36,6 +36,7 @@ import '../../core/workshops/trial_extension_service.dart';
 import '../../core/workshops/workshop_clients_service.dart';
 import '../../core/workshops/workshop_feedback_store.dart';
 import '../../core/workshops/workshop_repository.dart';
+import '../../core/workshops/workshop.dart';
 import '../admin_customization/admin_customization_screen.dart';
 import '../settings/credential_settings_screen.dart';
 import '../access/role_access_screen.dart';
@@ -1796,6 +1797,7 @@ class _WorkshopAgendaPanelState extends State<_WorkshopAgendaPanel> {
   List<ClientAppointment> _items = const [];
   List<ClientAppointment> _allItems = const [];
   Map<String, ClientMotorcycle> _motorcyclesById = const {};
+  Workshop? _workshop;
   String _filter = 'Todas';
   String? _selectedId;
   Timer? _refreshTimer;
@@ -1820,6 +1822,13 @@ class _WorkshopAgendaPanelState extends State<_WorkshopAgendaPanel> {
   }
 
   Future<void> _load() async {
+    Workshop? workshop;
+    try {
+      final managed = await WorkshopRepository().listManaged();
+      workshop = managed
+          .where((item) => item.id == widget.workshopId)
+          .firstOrNull;
+    } catch (_) {}
     final all = await _store.listWorkshopAppointments(widget.workshopId);
     final clientIds = all
         .map((item) => item.clientId)
@@ -1839,6 +1848,7 @@ class _WorkshopAgendaPanelState extends State<_WorkshopAgendaPanel> {
         for (final group in motorcycleGroups)
           for (final motorcycle in group) motorcycle.id: motorcycle,
       };
+      _workshop = workshop ?? _workshop;
       _selectedId ??= items.isEmpty ? null : items.first.id;
       if (!items.any((item) => item.id == _selectedId)) {
         _selectedId = items.isEmpty ? null : items.first.id;
@@ -1874,6 +1884,229 @@ class _WorkshopAgendaPanelState extends State<_WorkshopAgendaPanel> {
     await _load();
   }
 
+  Future<void> _openReceptionConfiguration() async {
+    var workshop = _workshop;
+    if (workshop == null) {
+      final managed = await WorkshopRepository().listManaged();
+      workshop = managed
+          .where((item) => item.id == widget.workshopId)
+          .firstOrNull;
+    }
+    if (workshop == null || !mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No fue posible cargar la configuración del taller.'),
+        ),
+      );
+      return;
+    }
+    final draft = Map<String, dynamic>.from(
+      jsonDecode(jsonEncode(workshop.openingHours)) as Map,
+    );
+    const days = <String, String>{
+      'monday': 'Lunes',
+      'tuesday': 'Martes',
+      'wednesday': 'Miércoles',
+      'thursday': 'Jueves',
+      'friday': 'Viernes',
+      'saturday': 'Sábado',
+      'sunday': 'Domingo',
+    };
+    for (final key in days.keys) {
+      draft[key] = Map<String, dynamic>.from(
+        draft[key] as Map? ?? {'open': '08:00', 'close': '18:00'},
+      );
+    }
+    final reception = Map<String, dynamic>.from(
+      draft['reception'] as Map? ?? const {},
+    );
+    final morningCapacity = TextEditingController(
+      text: (reception['morningCapacity'] ?? 3).toString(),
+    );
+    final afternoonCapacity = TextEditingController(
+      text: (reception['afternoonCapacity'] ?? 3).toString(),
+    );
+    final blockedDates = List<String>.from(
+      reception['blockedDates'] as List? ?? const [],
+    );
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF171D24),
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheet) => SafeArea(
+          child: DraggableScrollableSheet(
+            expand: false,
+            initialChildSize: .9,
+            minChildSize: .6,
+            maxChildSize: .96,
+            builder: (context, scroll) => ListView(
+              controller: scroll,
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 26),
+              children: [
+                const Center(
+                  child: SizedBox(width: 42, child: Divider(thickness: 4)),
+                ),
+                const SizedBox(height: 10),
+                const Text(
+                  'Horarios y cupos de recepción',
+                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'El cliente solo verá los días y franjas que habilites. Estos cupos son para recibir motos, no para prometer la duración de una reparación.',
+                  style: TextStyle(color: Color(0xFFB7C0C9)),
+                ),
+                const SizedBox(height: 18),
+                const Text(
+                  'DÍAS Y HORARIO DE ATENCIÓN',
+                  style: TextStyle(fontWeight: FontWeight.w900),
+                ),
+                const SizedBox(height: 8),
+                for (final entry in days.entries)
+                  _ReceptionDaySetting(
+                    label: entry.value,
+                    schedule: Map<String, dynamic>.from(
+                      draft[entry.key] as Map,
+                    ),
+                    onChanged: (value) =>
+                        setSheet(() => draft[entry.key] = value),
+                  ),
+                const SizedBox(height: 16),
+                const Text(
+                  'CUPOS POR FRANJA',
+                  style: TextStyle(fontWeight: FontWeight.w900),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: morningCapacity,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                          labelText: 'Mañana (8:00–11:00)',
+                          prefixIcon: Icon(Icons.wb_sunny_outlined),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: TextField(
+                        controller: afternoonCapacity,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                          labelText: 'Tarde (1:00–4:00)',
+                          prefixIcon: Icon(Icons.wb_twilight_outlined),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'FECHAS BLOQUEADAS',
+                        style: TextStyle(fontWeight: FontWeight.w900),
+                      ),
+                    ),
+                    TextButton.icon(
+                      onPressed: () async {
+                        final today = DateTime.now();
+                        final selected = await showDatePicker(
+                          context: context,
+                          firstDate: DateTime(
+                            today.year,
+                            today.month,
+                            today.day,
+                          ),
+                          lastDate: DateTime(today.year + 3),
+                          initialDate: today,
+                        );
+                        if (selected == null) return;
+                        final encoded =
+                            '${selected.year.toString().padLeft(4, '0')}-${selected.month.toString().padLeft(2, '0')}-${selected.day.toString().padLeft(2, '0')}';
+                        if (!blockedDates.contains(encoded))
+                          setSheet(() => blockedDates.add(encoded));
+                      },
+                      icon: const Icon(Icons.block_outlined, size: 18),
+                      label: const Text('Bloquear fecha'),
+                    ),
+                  ],
+                ),
+                if (blockedDates.isEmpty)
+                  const Text(
+                    'No hay fechas bloqueadas.',
+                    style: TextStyle(color: Color(0xFF9DA8B2)),
+                  )
+                else
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final date in blockedDates)
+                        InputChip(
+                          label: Text(date),
+                          onDeleted: () =>
+                              setSheet(() => blockedDates.remove(date)),
+                        ),
+                    ],
+                  ),
+                const SizedBox(height: 22),
+                FilledButton.icon(
+                  onPressed: () => Navigator.pop(sheetContext, true),
+                  icon: const Icon(Icons.save_outlined),
+                  label: const Text('Guardar disponibilidad'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF20C77A),
+                    foregroundColor: Colors.black,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (saved == true) {
+      reception['morningCapacity'] = (int.tryParse(morningCapacity.text) ?? 0)
+          .clamp(0, 50);
+      reception['afternoonCapacity'] =
+          (int.tryParse(afternoonCapacity.text) ?? 0).clamp(0, 50);
+      reception['morningStart'] = '08:00';
+      reception['morningEnd'] = '11:00';
+      reception['afternoonStart'] = '13:00';
+      reception['afternoonEnd'] = '16:00';
+      reception['blockedDates'] = blockedDates;
+      draft['reception'] = reception;
+      try {
+        await WorkshopRepository().save(
+          Workshop.fromMap(
+            workshop.toMap()..['opening_hours'] = draft,
+            logoUrl: workshop.logoUrl,
+          ),
+        );
+        await _load();
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Horarios y cupos actualizados.')),
+          );
+        }
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('No fue posible guardar la disponibilidad.'),
+            ),
+          );
+        }
+      }
+    }
+    morningCapacity.dispose();
+    afternoonCapacity.dispose();
+  }
+
   int _count(String kind) => switch (kind) {
     'Solicitadas' => _items.where((item) => item.status == 'Solicitada').length,
     'Aceptadas' =>
@@ -1886,6 +2119,26 @@ class _WorkshopAgendaPanelState extends State<_WorkshopAgendaPanel> {
           .where((item) => !item.isOpen || item.status == 'Completada')
           .length,
   };
+
+  int get _receptionCapacity {
+    final reception = _workshop?.openingHours['reception'];
+    if (reception is! Map) return 6;
+    final morning = int.tryParse('${reception['morningCapacity'] ?? 3}') ?? 3;
+    final afternoon =
+        int.tryParse('${reception['afternoonCapacity'] ?? 3}') ?? 3;
+    return morning + afternoon;
+  }
+
+  int get _todayReceptionCount {
+    final now = DateTime.now();
+    return _items.where((item) {
+      final sameDay =
+          item.date.year == now.year &&
+          item.date.month == now.month &&
+          item.date.day == now.day;
+      return sameDay && item.isOpen;
+    }).length;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1902,11 +2155,11 @@ class _WorkshopAgendaPanelState extends State<_WorkshopAgendaPanel> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Agenda / Citas',
+                    'Agenda y recepción',
                     style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900),
                   ),
                   Text(
-                    'Gestiona solicitudes y consulta el detalle de cada moto.',
+                    'Gestiona cupos de recepción, horarios y solicitudes de motos.',
                     style: TextStyle(color: Color(0xFFADB2B9)),
                   ),
                   SizedBox(height: 2),
@@ -1917,6 +2170,12 @@ class _WorkshopAgendaPanelState extends State<_WorkshopAgendaPanel> {
                 ],
               ),
             ),
+            OutlinedButton.icon(
+              onPressed: _openReceptionConfiguration,
+              icon: const Icon(Icons.tune_rounded, size: 18),
+              label: const Text('Horarios y cupos'),
+            ),
+            const SizedBox(width: 6),
             IconButton(
               onPressed: _load,
               tooltip: 'Actualizar agenda',
@@ -1932,32 +2191,33 @@ class _WorkshopAgendaPanelState extends State<_WorkshopAgendaPanel> {
             _AgendaMetric(
               icon: Icons.pending_actions_rounded,
               color: const Color(0xFF9A55FF),
-              value: _count('Solicitadas'),
-              label: 'Solicitadas',
+              value: _todayReceptionCount,
+              valueText: '$_todayReceptionCount / $_receptionCapacity',
+              label: 'Recepciones hoy',
             ),
             _AgendaMetric(
-              icon: Icons.check_circle_rounded,
-              color: const Color(0xFF20C77A),
-              value: _count('Aceptadas'),
-              label: 'Aceptadas',
+              icon: Icons.biotech_rounded,
+              color: const Color(0xFF3A9DFF),
+              value: _items
+                  .where((item) => item.serviceStage == 'En diagnóstico')
+                  .length,
+              label: 'En diagnóstico',
             ),
             _AgendaMetric(
               icon: Icons.build_rounded,
+              color: const Color(0xFF19C5C8),
+              value: _items
+                  .where((item) => item.serviceStage == 'En reparación')
+                  .length,
+              label: 'En reparación',
+            ),
+            _AgendaMetric(
+              icon: Icons.inventory_2_rounded,
               color: const Color(0xFFFFA726),
-              value: _count('En proceso'),
-              label: 'En proceso',
-            ),
-            _AgendaMetric(
-              icon: Icons.garage_rounded,
-              color: const Color(0xFF25B9E8),
-              value: _count('En taller'),
-              label: 'En taller',
-            ),
-            _AgendaMetric(
-              icon: Icons.task_alt_rounded,
-              color: const Color(0xFFE74F78),
-              value: _count('Finalizadas'),
-              label: 'Finalizadas',
+              value: _items
+                  .where((item) => item.serviceStage == 'Esperando repuesto')
+                  .length,
+              label: 'Esperando repuesto',
             ),
           ],
         ),
@@ -1992,12 +2252,12 @@ class _WorkshopAgendaPanelState extends State<_WorkshopAgendaPanel> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text(
-          'Solicitudes de citas',
+          'Solicitudes de recepción',
           style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900),
         ),
         const SizedBox(height: 3),
         const Text(
-          'Toca una cita para revisar sus datos.',
+          'Confirma cupos de llegada; la reparación se asigna después.',
           style: TextStyle(color: Color(0xFFADB2B9), fontSize: 12),
         ),
         const SizedBox(height: 12),
@@ -2037,7 +2297,7 @@ class _WorkshopAgendaPanelState extends State<_WorkshopAgendaPanel> {
           value: _filter,
           decoration: const InputDecoration(
             prefixIcon: Icon(Icons.filter_alt_outlined),
-            labelText: 'Filtrar citas',
+            labelText: 'Filtrar solicitudes',
           ),
           items: const ['Todas', 'Solicitadas', 'Aceptadas', 'En proceso']
               .map(
@@ -2072,7 +2332,7 @@ class _WorkshopAgendaPanelState extends State<_WorkshopAgendaPanel> {
       return Container(
         padding: const EdgeInsets.all(26),
         decoration: _agendaDecoration(),
-        child: const Text('Selecciona una cita para ver su detalle.'),
+        child: const Text('Selecciona una solicitud para ver su detalle.'),
       );
     return Container(
       padding: const EdgeInsets.all(18),
@@ -2086,7 +2346,7 @@ class _WorkshopAgendaPanelState extends State<_WorkshopAgendaPanel> {
             children: [
               const Expanded(
                 child: Text(
-                  'Detalle de la cita',
+                  'Detalle de la solicitud',
                   style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
                 ),
               ),
@@ -2178,8 +2438,8 @@ class _WorkshopAgendaPanelState extends State<_WorkshopAgendaPanel> {
           ),
           _AgendaDetailLine(
             icon: Icons.schedule_outlined,
-            label: 'Hora',
-            value: item.time,
+            label: 'Franja de llegada',
+            value: _receptionWindow(item.time),
           ),
           _AgendaDetailLine(
             icon: Icons.build_outlined,
@@ -2249,17 +2509,112 @@ class _WorkshopAgendaPanelState extends State<_WorkshopAgendaPanel> {
   );
 }
 
+class _ReceptionDaySetting extends StatelessWidget {
+  const _ReceptionDaySetting({
+    required this.label,
+    required this.schedule,
+    required this.onChanged,
+  });
+
+  final String label;
+  final Map<String, dynamic> schedule;
+  final ValueChanged<Map<String, dynamic>> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final open = schedule['closed'] != true;
+    final begins = schedule['open']?.toString() ?? '08:00';
+    final ends = schedule['close']?.toString() ?? '18:00';
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      color: const Color(0xFF232B34),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        child: Row(
+          children: [
+            Expanded(
+              child: SwitchListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                value: open,
+                onChanged: (value) {
+                  final next = Map<String, dynamic>.from(schedule);
+                  if (value) {
+                    next.remove('closed');
+                    next.putIfAbsent('open', () => '08:00');
+                    next.putIfAbsent('close', () => '18:00');
+                  } else {
+                    next['closed'] = true;
+                  }
+                  onChanged(next);
+                },
+                title: Text(
+                  label,
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
+                subtitle: Text(open ? '$begins – $ends' : 'Cerrado'),
+              ),
+            ),
+            if (open) ...[
+              TextButton(
+                onPressed: () async {
+                  final current = TimeOfDay(
+                    hour: int.tryParse(begins.split(':').first) ?? 8,
+                    minute: int.tryParse(begins.split(':').last) ?? 0,
+                  );
+                  final picked = await showTimePicker(
+                    context: context,
+                    initialTime: current,
+                    helpText: 'Hora de apertura',
+                  );
+                  if (picked == null) return;
+                  final next = Map<String, dynamic>.from(schedule)
+                    ..['open'] =
+                        '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
+                  onChanged(next);
+                },
+                child: const Icon(Icons.schedule_outlined),
+              ),
+              TextButton(
+                onPressed: () async {
+                  final current = TimeOfDay(
+                    hour: int.tryParse(ends.split(':').first) ?? 18,
+                    minute: int.tryParse(ends.split(':').last) ?? 0,
+                  );
+                  final picked = await showTimePicker(
+                    context: context,
+                    initialTime: current,
+                    helpText: 'Hora de cierre',
+                  );
+                  if (picked == null) return;
+                  final next = Map<String, dynamic>.from(schedule)
+                    ..['close'] =
+                        '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
+                  onChanged(next);
+                },
+                child: const Icon(Icons.edit_outlined),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _AgendaMetric extends StatelessWidget {
   const _AgendaMetric({
     required this.icon,
     required this.color,
     required this.value,
     required this.label,
+    this.valueText,
   });
   final IconData icon;
   final Color color;
   final int value;
   final String label;
+  final String? valueText;
   @override
   Widget build(BuildContext context) => Container(
     width: 168,
@@ -2277,7 +2632,7 @@ class _AgendaMetric extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '$value',
+              valueText ?? '$value',
               style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w900),
             ),
             Text(label, style: const TextStyle(fontSize: 12)),
@@ -2435,6 +2790,11 @@ class _AgendaDetailLine extends StatelessWidget {
 
 String _agendaDate(DateTime date) =>
     '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
+
+String _receptionWindow(String time) {
+  final hour = int.tryParse(time.split(':').first) ?? 8;
+  return hour < 12 ? 'Mañana · $time' : 'Tarde · $time';
+}
 
 int _moneyValue(String value) =>
     int.tryParse(value.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;

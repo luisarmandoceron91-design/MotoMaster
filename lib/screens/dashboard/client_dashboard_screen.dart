@@ -4338,6 +4338,79 @@ class _Label extends StatelessWidget {
   );
 }
 
+class _ReceptionWindowChoice extends StatelessWidget {
+  const _ReceptionWindowChoice({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.selected,
+    required this.enabled,
+    required this.accent,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool selected;
+  final bool enabled;
+  final Color accent;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: enabled ? onTap : null,
+    borderRadius: BorderRadius.circular(14),
+    child: AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(
+        color: selected
+            ? accent.withValues(alpha: .16)
+            : const Color(0xFF202429),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: selected ? accent : const Color(0xFF434A53),
+          width: selected ? 1.5 : 1,
+        ),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, color: enabled ? accent : const Color(0xFF7C838C)),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: TextStyle(
+                    color: enabled
+                        ? const Color(0xFFB8C2CC)
+                        : const Color(0xFFFF9A9F),
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Icon(
+            selected
+                ? Icons.check_circle_rounded
+                : Icons.radio_button_unchecked_rounded,
+            color: selected ? accent : const Color(0xFF9BA4AE),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 String _date(DateTime value) =>
     '${value.day.toString().padLeft(2, '0')}/${value.month.toString().padLeft(2, '0')}/${value.year}';
 
@@ -6284,11 +6357,12 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
     );
     final now = DateTime.now();
     var date = initialDate ?? appointmentInitialDateForMonth(now, now.month);
-    var availableTimes = _workshopTimeSlots(
-      widget.workshop.openingHours,
-      date: date,
+    var availability = await _store.receptionAvailability(
+      widget.workshop.id,
+      date,
+      openingHours: widget.workshop.openingHours,
     );
-    if (availableTimes.isEmpty) {
+    if (!availability.open) {
       date =
           _nextBookableDate(
             date,
@@ -6296,14 +6370,21 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
             widget.workshop.openingHours,
           ) ??
           date;
-      availableTimes = _workshopTimeSlots(
-        widget.workshop.openingHours,
-        date: date,
+      availability = await _store.receptionAvailability(
+        widget.workshop.id,
+        date,
+        openingHours: widget.workshop.openingHours,
       );
     }
-    var time = initialTime != null && availableTimes.contains(initialTime)
-        ? initialTime
-        : availableTimes.firstOrNull ?? '';
+    var isMorning =
+        initialTime == null || (_minutesFromTime(initialTime) ?? 0) < 12 * 60;
+    if (availability.morningAvailable == 0 &&
+        availability.afternoonAvailable > 0) {
+      isMorning = false;
+    }
+    var time = isMorning
+        ? availability.morningStart
+        : availability.afternoonStart;
     String? slotError;
     final notes = TextEditingController();
     final saved = await showModalBottomSheet<bool>(
@@ -6326,8 +6407,8 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
                 const _Handle(),
                 const _Title(
                   icon: Icons.calendar_month_outlined,
-                  title: 'Agendar cita',
-                  subtitle: 'Selecciona servicio, fecha y hora',
+                  title: 'Solicitar recepción',
+                  subtitle: 'Elige cuándo puedes llevar tu moto al taller',
                 ),
                 const SizedBox(height: 18),
                 DropdownButtonFormField<ClientMotorcycle>(
@@ -6526,15 +6607,22 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
                   onTap: () async {
                     final result = await _pickAppointmentDate(date);
                     if (result != null) {
+                      final nextAvailability = await _store
+                          .receptionAvailability(
+                            widget.workshop.id,
+                            result,
+                            openingHours: widget.workshop.openingHours,
+                          );
                       setSheet(() {
                         date = result;
-                        availableTimes = _workshopTimeSlots(
-                          widget.workshop.openingHours,
-                          date: date,
-                        );
-                        time = availableTimes.contains(time)
-                            ? time
-                            : availableTimes.firstOrNull ?? '';
+                        availability = nextAvailability;
+                        if (availability.morningAvailable == 0 &&
+                            availability.afternoonAvailable > 0) {
+                          isMorning = false;
+                        }
+                        time = isMorning
+                            ? availability.morningStart
+                            : availability.afternoonStart;
                         slotError = null;
                       });
                     }
@@ -6545,28 +6633,49 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
                   ),
                 ),
                 const SizedBox(height: 18),
-                const _Label('HORA'),
+                const _Label('FRANJA DE LLEGADA'),
                 const SizedBox(height: 9),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final item in availableTimes)
-                      ChoiceChip(
-                        avatar: const Icon(Icons.schedule_outlined, size: 17),
-                        label: Text(_formatTime12h(item)),
-                        selected: time == item,
-                        onSelected: (_) => setSheet(() {
-                          time = item;
-                          slotError = null;
-                        }),
-                      ),
-                  ],
+                _ReceptionWindowChoice(
+                  icon: Icons.wb_sunny_outlined,
+                  title:
+                      'Mañana · ${_formatTime12h(availability.morningStart)} – ${_formatTime12h(availability.morningEnd)}',
+                  subtitle: availability.morningAvailable > 0
+                      ? '${availability.morningAvailable} cupos de recepción disponibles'
+                      : 'Sin cupos disponibles',
+                  selected: isMorning,
+                  enabled:
+                      availability.open && availability.morningAvailable > 0,
+                  accent: widget.brand.accentColor,
+                  onTap: () => setSheet(() {
+                    isMorning = true;
+                    time = availability.morningStart;
+                    slotError = null;
+                  }),
                 ),
-                if (availableTimes.isEmpty) ...[
+                const SizedBox(height: 9),
+                _ReceptionWindowChoice(
+                  icon: Icons.wb_twilight_outlined,
+                  title:
+                      'Tarde · ${_formatTime12h(availability.afternoonStart)} – ${_formatTime12h(availability.afternoonEnd)}',
+                  subtitle: availability.afternoonAvailable > 0
+                      ? '${availability.afternoonAvailable} cupos de recepción disponibles'
+                      : 'Sin cupos disponibles',
+                  selected: !isMorning,
+                  enabled:
+                      availability.open && availability.afternoonAvailable > 0,
+                  accent: widget.brand.accentColor,
+                  onTap: () => setSheet(() {
+                    isMorning = false;
+                    time = availability.afternoonStart;
+                    slotError = null;
+                  }),
+                ),
+                if (!availability.open) ...[
                   const SizedBox(height: 8),
-                  const Text(
-                    'El taller está cerrado en esta fecha. Elige otro día.',
+                  Text(
+                    availability.message.isEmpty
+                        ? 'El taller no recibe motos en esta fecha. Elige otro día.'
+                        : availability.message,
                     style: TextStyle(
                       color: Color(0xFFFFB15C),
                       fontWeight: FontWeight.w700,
@@ -6646,28 +6755,14 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
                   const SizedBox(height: 10),
                 ],
                 _PrimaryButton(
-                  label: 'Confirmar cita',
+                  label: 'Enviar solicitud',
                   icon: Icons.check_rounded,
                   color: widget.brand.accentColor,
                   onPressed: () async {
-                    if (availableTimes.isEmpty) {
+                    if (!availability.open || availability.available == 0) {
                       setSheet(() {
                         slotError =
-                            'El taller no atiende en esta fecha. Elige otro día.';
-                      });
-                      return;
-                    }
-                    final available = await _store.isSlotAvailable(
-                      widget.workshop.id,
-                      date,
-                      time,
-                      mechanicName: selectedMechanic?.name,
-                    );
-                    if (!available) {
-                      setSheet(() {
-                        slotError = selectedMechanic == null
-                            ? 'Este horario no está disponible. Elige otra hora.'
-                            : '${selectedMechanic!.name} ya tiene una cita en este horario. Elige otro mecánico u hora.';
+                            'No hay cupos de recepción para esta fecha. Elige otro día.';
                       });
                       return;
                     }
@@ -6698,9 +6793,15 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
           ),
         );
         await _reload();
-        _notice('Cita programada. Te recordaremos antes de la fecha.');
+        _notice(
+          'Solicitud enviada. El taller confirmará la recepción de tu moto.',
+        );
       } on AppointmentSlotUnavailableException {
         _notice('Ese horario acaba de ser reservado. Elige otra hora.');
+      } on ReceptionCapacityUnavailableException {
+        _notice(
+          'Ese cupo de recepción acaba de ocuparse. Elige otra franja o fecha.',
+        );
       } on AppointmentAlreadyExistsException {
         _notice(
           'Esta moto ya tiene una cita activa. Cancélala desde Citas antes de solicitar otra.',

@@ -9,6 +9,7 @@ const clientServiceStages = <String>[
   'Cita aceptada',
   'Moto recibida',
   'En diagnóstico',
+  'Esperando repuesto',
   'En reparación',
   'Pruebas finales',
   'Lista para entregar',
@@ -19,6 +20,58 @@ const appointmentCancellationNotice = Duration(hours: 24);
 
 class AppointmentSlotUnavailableException implements Exception {
   const AppointmentSlotUnavailableException();
+}
+
+/// El taller controla estos cupos; el cliente solo puede escoger una franja
+/// que todavía esté abierta. No representa la duración de la reparación.
+class ReceptionAvailability {
+  const ReceptionAvailability({
+    required this.open,
+    required this.morningCapacity,
+    required this.morningUsed,
+    required this.afternoonCapacity,
+    required this.afternoonUsed,
+    required this.morningStart,
+    required this.morningEnd,
+    required this.afternoonStart,
+    required this.afternoonEnd,
+    this.message = '',
+  });
+
+  final bool open;
+  final int morningCapacity;
+  final int morningUsed;
+  final int afternoonCapacity;
+  final int afternoonUsed;
+  final String morningStart;
+  final String morningEnd;
+  final String afternoonStart;
+  final String afternoonEnd;
+  final String message;
+
+  int get morningAvailable =>
+      (morningCapacity - morningUsed).clamp(0, morningCapacity);
+  int get afternoonAvailable =>
+      (afternoonCapacity - afternoonUsed).clamp(0, afternoonCapacity);
+  int get available => morningAvailable + afternoonAvailable;
+
+  factory ReceptionAvailability.fromMap(Map<String, dynamic> map) =>
+      ReceptionAvailability(
+        open: map['open'] == true,
+        morningCapacity: (map['morning_capacity'] as num?)?.toInt() ?? 0,
+        morningUsed: (map['morning_used'] as num?)?.toInt() ?? 0,
+        afternoonCapacity: (map['afternoon_capacity'] as num?)?.toInt() ?? 0,
+        afternoonUsed: (map['afternoon_used'] as num?)?.toInt() ?? 0,
+        morningStart: map['morning_start']?.toString() ?? '08:00',
+        morningEnd: map['morning_end']?.toString() ?? '11:00',
+        afternoonStart: map['afternoon_start']?.toString() ?? '13:00',
+        afternoonEnd: map['afternoon_end']?.toString() ?? '16:00',
+        message: map['message']?.toString() ?? '',
+      );
+}
+
+class ReceptionCapacityUnavailableException implements Exception {
+  const ReceptionCapacityUnavailableException();
 }
 
 class AppointmentCancellationNotAllowedException implements Exception {
@@ -542,6 +595,62 @@ class ClientServiceStore {
     }
   }
 
+  Future<ReceptionAvailability> receptionAvailability(
+    String workshopId,
+    DateTime date, {
+    Map<String, dynamic> openingHours = const {},
+  }) async {
+    final cloud = _cloudClient(workshopId, null);
+    if (cloud != null) {
+      try {
+        final raw = await cloud.rpc(
+          'get_reception_availability',
+          params: {
+            'target_workshop_id': workshopId,
+            'target_date':
+                '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}',
+          },
+        );
+        if (raw is Map) {
+          return ReceptionAvailability.fromMap(Map<String, dynamic>.from(raw));
+        }
+      } catch (_) {
+        // Continúa con la configuración local para que la pantalla pueda
+        // informar horarios aun si la red se está recuperando.
+      }
+    }
+    const weekdays = [
+      'monday',
+      'tuesday',
+      'wednesday',
+      'thursday',
+      'friday',
+      'saturday',
+      'sunday',
+    ];
+    final day = openingHours[weekdays[date.weekday - 1]];
+    final reception = openingHours['reception'];
+    final settings = reception is Map
+        ? Map<String, dynamic>.from(reception)
+        : const <String, dynamic>{};
+    final isOpen = day is Map && day['closed'] != true;
+    final morningCapacity = (settings['morningCapacity'] as num?)?.toInt() ?? 3;
+    final afternoonCapacity =
+        (settings['afternoonCapacity'] as num?)?.toInt() ?? 3;
+    return ReceptionAvailability(
+      open: isOpen,
+      morningCapacity: morningCapacity,
+      morningUsed: 0,
+      afternoonCapacity: afternoonCapacity,
+      afternoonUsed: 0,
+      morningStart: settings['morningStart']?.toString() ?? '08:00',
+      morningEnd: settings['morningEnd']?.toString() ?? '11:00',
+      afternoonStart: settings['afternoonStart']?.toString() ?? '13:00',
+      afternoonEnd: settings['afternoonEnd']?.toString() ?? '16:00',
+      message: isOpen ? '' : 'El taller no recibe motos en esta fecha.',
+    );
+  }
+
   Future<void> saveAppointment(
     String workshopId,
     String clientId,
@@ -594,6 +703,10 @@ class ClientServiceStore {
       } on PostgrestException catch (error) {
         if (error.code == '23505') {
           throw const AppointmentSlotUnavailableException();
+        }
+        if (error.code == 'P0001' &&
+            error.message.toLowerCase().contains('cupo')) {
+          throw const ReceptionCapacityUnavailableException();
         }
         throw const AppointmentPersistenceException();
       } catch (_) {
