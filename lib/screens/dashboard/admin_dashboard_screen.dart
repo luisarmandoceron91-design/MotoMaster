@@ -3413,6 +3413,11 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
                             ],
                           ),
                         ),
+                        IconButton(
+                          tooltip: 'Cerrar sin publicar',
+                          onPressed: () => Navigator.pop(dialogContext, false),
+                          icon: const Icon(Icons.close_rounded),
+                        ),
                         Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 16,
@@ -3927,22 +3932,37 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
       diagnosis.dispose();
       return false;
     }
-    final effectiveMechanic = mechanic.text.trim().isNotEmpty
-        ? mechanic.text.trim()
-        : (appointment.mechanicName.trim().isNotEmpty
-              ? appointment.mechanicName.trim()
-              : 'Por asignar');
-    final effectiveDiagnosis = diagnosis.text.trim().isNotEmpty
-        ? diagnosis.text.trim()
-        : 'Sin novedades registradas.';
+    if (mechanic.text.trim().isEmpty ||
+        diagnosis.text.trim().isEmpty ||
+        (finalParts.isEmpty && finalLabor.isEmpty)) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Completa el mecánico, el diagnóstico y al menos un repuesto o trabajo antes de publicar.',
+            ),
+          ),
+        );
+      }
+      for (final row in partRows) {
+        row.dispose();
+      }
+      for (final row in laborRows) {
+        row.dispose();
+      }
+      mechanic.dispose();
+      mileage.dispose();
+      diagnosis.dispose();
+      return false;
+    }
     try {
       await _store.saveServiceReport(
         appointment,
         ClientServiceReport(
           published: true,
           mileage: mileage.text.trim(),
-          mechanicName: effectiveMechanic,
-          diagnosis: effectiveDiagnosis,
+          mechanicName: mechanic.text.trim(),
+          diagnosis: diagnosis.text.trim(),
           parts: finalParts,
           labor: finalLabor,
           photosBase64: photos.map(base64Encode).toList(),
