@@ -2949,18 +2949,40 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
   List<ClientAppointment> _deliveredAppointments = const [];
   List<WorkshopMechanic> _mechanics = const [];
   String? _selectedServiceId;
+  final _serviceSearch = TextEditingController();
+  String _serviceStageFilter = 'Todas';
 
   @override
   void initState() {
     super.initState();
+    _serviceSearch.addListener(() => setState(() {}));
     ClientServiceStore.revision.addListener(_load);
     _load();
   }
 
   @override
   void dispose() {
+    _serviceSearch.dispose();
     ClientServiceStore.revision.removeListener(_load);
     super.dispose();
+  }
+
+  List<ClientAppointment> get _filteredServiceAppointments {
+    final query = _serviceSearch.text.trim().toLowerCase();
+    return _appointments.where((item) {
+      final matchesStage =
+          _serviceStageFilter == 'Todas' ||
+          item.serviceStage == _serviceStageFilter;
+      final source =
+          '${item.clientName} ${item.clientPhone} ${item.motorcycleName} ${item.serviceType} ${item.notes} ${item.mechanicName}'
+              .toLowerCase();
+      return matchesStage && (query.isEmpty || source.contains(query));
+    }).toList();
+  }
+
+  int _daysInWorkshop(ClientAppointment item) {
+    final start = DateTime(item.date.year, item.date.month, item.date.day);
+    return DateTime.now().difference(start).inDays.clamp(0, 9999);
   }
 
   Future<void> _load() async {
@@ -4753,7 +4775,7 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
               Icons.inventory_2_outlined,
               'Esperando repuesto',
               _appointments
-                  .where((item) => item.serviceStage == 'Moto recibida')
+                  .where((item) => item.serviceStage == 'Esperando repuesto')
                   .length,
               const Color(0xFFFFA726),
             ),
@@ -4868,31 +4890,85 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
     ),
   );
 
-  Widget _serviceOrders() => Container(
-    padding: const EdgeInsets.all(14),
-    decoration: _serviceBox(),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            const Expanded(
-              child: Text(
-                'Órdenes en taller',
-                style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900),
+  Widget _serviceOrders() {
+    final visible = _filteredServiceAppointments;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: _serviceBox(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Motos en taller',
+                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900),
+                ),
+              ),
+              Text(
+                '${visible.length} de ${_appointments.length}',
+                style: const TextStyle(color: Color(0xFF9FA8B2), fontSize: 12),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _serviceSearch,
+            decoration: InputDecoration(
+              hintText: 'Buscar cliente, moto, placa o teléfono…',
+              prefixIcon: const Icon(Icons.search_rounded),
+              suffixIcon: _serviceSearch.text.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Limpiar búsqueda',
+                      icon: const Icon(Icons.close_rounded),
+                      onPressed: _serviceSearch.clear,
+                    ),
+              filled: true,
+              fillColor: const Color(0xFF20262E),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide.none,
               ),
             ),
-            Text(
-              '${_appointments.length} activas',
-              style: const TextStyle(color: Color(0xFF9FA8B2), fontSize: 12),
+          ),
+          const SizedBox(height: 9),
+          DropdownButtonFormField<String>(
+            value: _serviceStageFilter,
+            decoration: const InputDecoration(
+              labelText: 'Filtrar por estado',
+              prefixIcon: Icon(Icons.filter_list_rounded),
             ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        for (final item in _appointments) _serviceOrderTile(item),
-      ],
-    ),
-  );
+            items:
+                [
+                      'Todas',
+                      ...clientServiceStages.where(
+                        (stage) => stage != 'Entregada',
+                      ),
+                    ]
+                    .map(
+                      (stage) =>
+                          DropdownMenuItem(value: stage, child: Text(stage)),
+                    )
+                    .toList(),
+            onChanged: (value) =>
+                setState(() => _serviceStageFilter = value ?? 'Todas'),
+          ),
+          const SizedBox(height: 12),
+          if (visible.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 28),
+              child: Center(
+                child: Text('No hay motos que coincidan con la búsqueda.'),
+              ),
+            )
+          else
+            for (final item in visible) _serviceOrderTile(item),
+        ],
+      ),
+    );
+  }
 
   Widget _serviceOrderTile(ClientAppointment item) {
     final selected = item.id == _selectedServiceId;
@@ -4950,6 +5026,16 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
                       style: const TextStyle(
                         color: Color(0xFFCCD2D9),
                         fontSize: 12,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      '${_daysInWorkshop(item)} día${_daysInWorkshop(item) == 1 ? '' : 's'} en taller · Ingreso ${_agendaDate(item.date)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Color(0xFF9DA8B4),
+                        fontSize: 11,
                       ),
                     ),
                     const SizedBox(height: 5),
@@ -5049,6 +5135,8 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
               );
             },
           ),
+          const SizedBox(height: 16),
+          _serviceIntakeArea(item),
           const SizedBox(height: 16),
           _serviceReportArea(item, report),
           const SizedBox(height: 16),
@@ -5157,6 +5245,16 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
               'Ingreso: ${_agendaDate(item.date)} · ${item.time}',
               style: const TextStyle(color: Color(0xFFAAB3BD), fontSize: 12),
             ),
+            Text(
+              '${_daysInWorkshop(item)} día${_daysInWorkshop(item) == 1 ? '' : 's'} en taller',
+              style: TextStyle(
+                color: _daysInWorkshop(item) >= 7
+                    ? const Color(0xFFFFB020)
+                    : const Color(0xFFB5C0CA),
+                fontWeight: FontWeight.w800,
+                fontSize: 12,
+              ),
+            ),
           ],
         ),
       ),
@@ -5167,6 +5265,7 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
     const stages = [
       'Moto recibida',
       'En diagnóstico',
+      'Esperando repuesto',
       'En reparación',
       'Pruebas finales',
       'Lista para entregar',
@@ -5264,6 +5363,91 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
       ],
     );
   }
+
+  Widget _serviceIntakeArea(ClientAppointment item) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: const Color(0xFF182027),
+      borderRadius: BorderRadius.circular(13),
+      border: Border.all(color: const Color(0xFF36424E)),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Row(
+          children: [
+            Icon(Icons.assignment_outlined),
+            SizedBox(width: 8),
+            Text(
+              'Ingreso y solicitud del cliente',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 18,
+          runSpacing: 9,
+          children: [
+            _serviceIntakeLine(
+              Icons.build_outlined,
+              'Atención solicitada',
+              item.serviceType.isEmpty ? 'No especificada' : item.serviceType,
+            ),
+            _serviceIntakeLine(
+              Icons.engineering_outlined,
+              'Preferencia de mecánico',
+              item.requestedMechanicName.isEmpty
+                  ? 'Sin preferencia'
+                  : item.requestedMechanicName,
+            ),
+            _serviceIntakeLine(
+              Icons.calendar_today_outlined,
+              'Recibida',
+              '${_agendaDate(item.date)} · ${item.time}',
+            ),
+          ],
+        ),
+        if (item.notes.trim().isNotEmpty) ...[
+          const SizedBox(height: 12),
+          const Text(
+            'Motivo / observación del cliente',
+            style: TextStyle(fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 4),
+          Text(item.notes, style: const TextStyle(color: Color(0xFFCFD6DD))),
+        ],
+      ],
+    ),
+  );
+
+  Widget _serviceIntakeLine(
+    IconData icon,
+    String label,
+    String value,
+  ) => SizedBox(
+    width: 210,
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 17, color: const Color(0xFFADB9C5)),
+        const SizedBox(width: 7),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: const TextStyle(color: Color(0xFF9DA8B4), fontSize: 11),
+              ),
+              Text(value, style: const TextStyle(fontWeight: FontWeight.w700)),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
 
   Widget _serviceReportArea(
     ClientAppointment item,
