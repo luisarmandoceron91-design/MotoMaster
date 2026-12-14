@@ -4338,6 +4338,75 @@ class _Label extends StatelessWidget {
   );
 }
 
+class _BookingNeedChoice extends StatelessWidget {
+  const _BookingNeedChoice({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.selected,
+    required this.accent,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool selected;
+  final Color accent;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(14),
+    child: AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(
+        color: selected
+            ? accent.withValues(alpha: .15)
+            : const Color(0xFF202429),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: selected ? accent : const Color(0xFF434A53),
+          width: selected ? 1.5 : 1,
+        ),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, color: selected ? accent : const Color(0xFFC2C8CF)),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(fontWeight: FontWeight.w900),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  subtitle,
+                  style: const TextStyle(
+                    color: Color(0xFFC0C6CD),
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Icon(
+            selected
+                ? Icons.check_circle_rounded
+                : Icons.radio_button_unchecked_rounded,
+            color: selected ? accent : const Color(0xFF9BA4AE),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 class _ReceptionWindowChoice extends StatelessWidget {
   const _ReceptionWindowChoice({
     required this.icon,
@@ -6309,10 +6378,14 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
       return;
     }
     var motorcycle = initialMotorcycle ?? _motorcycles.first;
-    var service = initialService ?? 'Mantenimiento';
-    final mechanics = await WorkshopMechanicStore().available(
-      widget.workshop.id,
-    );
+    var service = initialService ?? 'Revisión o diagnóstico';
+    // La preferencia es una elección del cliente, por eso se muestran todos
+    // los mecánicos activos. La disponibilidad real la confirma el taller.
+    final mechanics = await WorkshopMechanicStore().list(widget.workshop.id);
+    final receptionSettings = widget.workshop.openingHours['reception'];
+    final rapidServiceEnabled = receptionSettings is Map
+        ? receptionSettings['rapidServiceEnabled'] != false
+        : true;
     final mechanicFeedback = await WorkshopFeedbackStore().list(
       widget.workshop.id,
     );
@@ -6426,177 +6499,162 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
                   },
                 ),
                 const SizedBox(height: 18),
-                const _Label('TIPO DE SERVICIO'),
+                const _Label('¿QUÉ NECESITAS?'),
                 const SizedBox(height: 9),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final item in const [
-                      'Mantenimiento',
-                      'Reparación',
-                      'Diagnóstico',
-                      'Cambio de repuestos',
-                      'Revisión general',
-                      'Otro / No estoy seguro',
-                    ])
-                      ChoiceChip(
-                        label: Text(item),
-                        selected: service == item,
-                        onSelected: (_) => setSheet(() => service = item),
-                      ),
-                  ],
+                if (rapidServiceEnabled) ...[
+                  _BookingNeedChoice(
+                    icon: Icons.bolt_rounded,
+                    title: 'Servicio rápido',
+                    subtitle: 'Aceite, ajustes, frenos y otros trabajos cortos',
+                    selected: service == 'Servicio rápido',
+                    accent: widget.brand.accentColor,
+                    onTap: () => setSheet(() => service = 'Servicio rápido'),
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                _BookingNeedChoice(
+                  icon: Icons.handyman_outlined,
+                  title: 'Revisión o diagnóstico',
+                  subtitle: 'No sabes qué tiene o puede requerir reparación',
+                  selected: service == 'Revisión o diagnóstico',
+                  accent: widget.brand.accentColor,
+                  onTap: () =>
+                      setSheet(() => service = 'Revisión o diagnóstico'),
+                ),
+                const SizedBox(height: 8),
+                _BookingNeedChoice(
+                  icon: Icons.edit_note_outlined,
+                  title: 'Otro / describir el problema',
+                  subtitle: 'Cuéntanos qué ocurre con tu moto',
+                  selected: service == 'Otro / describir el problema',
+                  accent: widget.brand.accentColor,
+                  onTap: () =>
+                      setSheet(() => service = 'Otro / describir el problema'),
                 ),
                 if (mechanics.isNotEmpty) ...[
                   const SizedBox(height: 18),
-                  const _Label('MECÁNICO DE PREFERENCIA'),
+                  const _Label('PREFERENCIA DE MECÁNICO · OPCIONAL'),
                   const SizedBox(height: 9),
                   InkWell(
                     borderRadius: BorderRadius.circular(10),
-                    onTap: () => setSheet(() => selectedMechanic = null),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 10),
+                    onTap: () async {
+                      final picked = await showModalBottomSheet<WorkshopMechanic?>(
+                        context: context,
+                        backgroundColor: const Color(0xFF1B2027),
+                        showDragHandle: true,
+                        builder: (pickerContext) => SafeArea(
+                          child: ListView(
+                            shrinkWrap: true,
+                            padding: const EdgeInsets.fromLTRB(18, 6, 18, 22),
+                            children: [
+                              const Text(
+                                'Elige tu preferencia',
+                                style: TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              const Text(
+                                'El taller confirmará la asignación final según disponibilidad.',
+                                style: TextStyle(color: Color(0xFFB2BAC3)),
+                              ),
+                              const SizedBox(height: 12),
+                              ListTile(
+                                onTap: () => Navigator.pop(pickerContext),
+                                leading: const CircleAvatar(
+                                  child: Icon(Icons.groups_2_outlined),
+                                ),
+                                title: const Text('Sin preferencia'),
+                                subtitle: const Text(
+                                  'El taller asignará el mecánico más adecuado.',
+                                ),
+                                trailing: selectedMechanic == null
+                                    ? Icon(
+                                        Icons.check_circle_rounded,
+                                        color: widget.brand.accentColor,
+                                      )
+                                    : null,
+                              ),
+                              const Divider(),
+                              for (final item in mechanics)
+                                ListTile(
+                                  onTap: () =>
+                                      Navigator.pop(pickerContext, item),
+                                  leading: mechanicAvatar(item),
+                                  title: Text(item.name),
+                                  subtitle: Text(
+                                    '${item.specialty}${item.available ? ' · Disponible' : ' · Ocupado'}',
+                                  ),
+                                  trailing: selectedMechanic?.id == item.id
+                                      ? Icon(
+                                          Icons.check_circle_rounded,
+                                          color: widget.brand.accentColor,
+                                        )
+                                      : const Icon(Icons.chevron_right_rounded),
+                                ),
+                            ],
+                          ),
+                        ),
+                      );
+                      if (!context.mounted) return;
+                      setSheet(() => selectedMechanic = picked);
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: selectedMechanic == null
+                            ? const Color(0xFF20252B)
+                            : widget.brand.accentColor.withValues(alpha: .12),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: selectedMechanic == null
+                              ? const Color(0xFF3B424B)
+                              : widget.brand.accentColor,
+                        ),
+                      ),
                       child: Row(
                         children: [
-                          CircleAvatar(
-                            backgroundColor: widget.brand.accentColor
-                                .withValues(alpha: .14),
-                            foregroundColor: widget.brand.accentColor,
-                            child: const Icon(Icons.groups_2_outlined),
-                          ),
+                          if (selectedMechanic == null)
+                            CircleAvatar(
+                              backgroundColor: widget.brand.accentColor
+                                  .withValues(alpha: .14),
+                              foregroundColor: widget.brand.accentColor,
+                              child: const Icon(Icons.groups_2_outlined),
+                            )
+                          else
+                            mechanicAvatar(selectedMechanic!),
                           const SizedBox(width: 12),
-                          const Expanded(
+                          Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Cualquiera disponible',
-                                  style: TextStyle(fontWeight: FontWeight.w800),
+                                  selectedMechanic?.name ?? 'Sin preferencia',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w900,
+                                  ),
                                 ),
                                 Text(
-                                  'El taller asignará al profesional indicado',
-                                  style: TextStyle(
-                                    color: Color(0xFFAEB3BA),
-                                    fontSize: 11,
+                                  selectedMechanic == null
+                                      ? 'El taller asignará el mecánico más adecuado.'
+                                      : '${selectedMechanic!.specialty} · Preferencia enviada',
+                                  style: const TextStyle(
+                                    color: Color(0xFFB7C0C9),
+                                    fontSize: 12,
                                   ),
                                 ),
                               ],
                             ),
                           ),
-                          Icon(
-                            selectedMechanic == null
-                                ? Icons.check_circle_rounded
-                                : Icons.radio_button_unchecked_rounded,
-                            color: widget.brand.accentColor,
-                          ),
+                          const Icon(Icons.edit_outlined),
                         ],
                       ),
                     ),
                   ),
-                  const Divider(height: 1, color: Color(0xFF34383E)),
-                  for (final item in mechanics) ...[
-                    Builder(
-                      builder: (context) {
-                        final rating = ratingFor(item);
-                        return InkWell(
-                          borderRadius: BorderRadius.circular(10),
-                          onTap: () => setSheet(() => selectedMechanic = item),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 10),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                mechanicAvatar(item),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        item.name,
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.w900,
-                                        ),
-                                      ),
-                                      Text(
-                                        item.specialty,
-                                        style: const TextStyle(
-                                          color: Color(0xFFBFC2C7),
-                                          fontSize: 12,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 3),
-                                      Row(
-                                        children: [
-                                          const Icon(
-                                            Icons.star_rounded,
-                                            color: Color(0xFFFFB547),
-                                            size: 16,
-                                          ),
-                                          const SizedBox(width: 3),
-                                          Text(
-                                            rating.$2 == 0
-                                                ? 'Nuevo · sin calificaciones'
-                                                : '${rating.$1.toStringAsFixed(1)} · ${rating.$2} opiniones',
-                                            style: const TextStyle(
-                                              color: Color(0xFFAEB3BA),
-                                              fontSize: 11,
-                                            ),
-                                          ),
-                                          if (item.experienceYears > 0) ...[
-                                            const Text(
-                                              '  ·  ',
-                                              style: TextStyle(
-                                                color: Color(0xFFAEB3BA),
-                                              ),
-                                            ),
-                                            Flexible(
-                                              child: Text(
-                                                '${item.experienceYears} años de experiencia',
-                                                overflow: TextOverflow.ellipsis,
-                                                style: const TextStyle(
-                                                  color: Color(0xFFAEB3BA),
-                                                  fontSize: 11,
-                                                ),
-                                              ),
-                                            ),
-                                          ],
-                                        ],
-                                      ),
-                                      if (item.bio.trim().isNotEmpty) ...[
-                                        const SizedBox(height: 3),
-                                        Text(
-                                          item.bio,
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            color: Color(0xFF8F949C),
-                                            fontSize: 11,
-                                          ),
-                                        ),
-                                      ],
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Icon(
-                                  selectedMechanic?.id == item.id
-                                      ? Icons.check_circle_rounded
-                                      : Icons.radio_button_unchecked_rounded,
-                                  color: widget.brand.accentColor,
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                    const Divider(height: 1, color: Color(0xFF34383E)),
-                  ],
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 7),
                   const Text(
-                    'El taller confirmará la asignación según disponibilidad.',
+                    'Es una preferencia, no una reserva. El taller confirmará quién atenderá tu moto.',
                     style: TextStyle(color: Color(0xFF92969E), fontSize: 11),
                   ),
                 ],

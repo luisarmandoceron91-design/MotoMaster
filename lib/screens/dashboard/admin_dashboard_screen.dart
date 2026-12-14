@@ -1929,6 +1929,7 @@ class _WorkshopAgendaPanelState extends State<_WorkshopAgendaPanel> {
     final blockedDates = List<String>.from(
       reception['blockedDates'] as List? ?? const [],
     );
+    var rapidServiceEnabled = reception['rapidServiceEnabled'] != false;
     final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
@@ -1972,6 +1973,55 @@ class _WorkshopAgendaPanelState extends State<_WorkshopAgendaPanel> {
                     onChanged: (value) =>
                         setSheet(() => draft[entry.key] = value),
                   ),
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF202A30),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: const Color(0xFF3C4B52)),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF20C77A).withValues(alpha: .16),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Icon(
+                          Icons.bolt_rounded,
+                          color: Color(0xFF20C77A),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Atención rápida',
+                              style: TextStyle(fontWeight: FontWeight.w900),
+                            ),
+                            SizedBox(height: 2),
+                            Text(
+                              'Permite que el cliente la solicite. El taller confirma el servicio y el tiempo.',
+                              style: TextStyle(
+                                color: Color(0xFFB7C0C9),
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Switch(
+                        value: rapidServiceEnabled,
+                        onChanged: (value) =>
+                            setSheet(() => rapidServiceEnabled = value),
+                      ),
+                    ],
+                  ),
+                ),
                 const SizedBox(height: 16),
                 const Text(
                   'CUPOS POR FRANJA',
@@ -2079,6 +2129,7 @@ class _WorkshopAgendaPanelState extends State<_WorkshopAgendaPanel> {
       reception['afternoonStart'] = '13:00';
       reception['afternoonEnd'] = '16:00';
       reception['blockedDates'] = blockedDates;
+      reception['rapidServiceEnabled'] = rapidServiceEnabled;
       draft['reception'] = reception;
       try {
         await WorkshopRepository().save(
