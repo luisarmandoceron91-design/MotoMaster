@@ -2958,6 +2958,39 @@ class _ServiceLaborDraft {
   }
 }
 
+class _ServiceUpdateDraft {
+  _ServiceUpdateDraft({
+    String message = '',
+    DateTime? createdAt,
+    List<String> photosBase64 = const [],
+  }) : message = TextEditingController(text: message),
+       createdAt = createdAt ?? DateTime.now() {
+    for (final encoded in photosBase64) {
+      try {
+        photos.add(base64Decode(encoded));
+      } catch (_) {
+        // Una evidencia inválida no debe impedir editar el resto de la orden.
+      }
+    }
+  }
+
+  final TextEditingController message;
+  final DateTime createdAt;
+  final List<Uint8List> photos = [];
+
+  ClientServiceUpdate? toUpdate() {
+    final text = message.text.trim();
+    if (text.isEmpty) return null;
+    return ClientServiceUpdate(
+      message: text,
+      createdAt: createdAt,
+      photosBase64: photos.map(base64Encode).toList(),
+    );
+  }
+
+  void dispose() => message.dispose();
+}
+
 class _WorkshopServicePanel extends StatefulWidget {
   const _WorkshopServicePanel({required this.workshopId, required this.brand});
 
@@ -3346,6 +3379,15 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
           ),
         )
         .toList();
+    final updateRows = report.updates
+        .map(
+          (item) => _ServiceUpdateDraft(
+            message: item.message,
+            createdAt: item.createdAt,
+            photosBase64: item.photosBase64,
+          ),
+        )
+        .toList();
     if (partRows.isEmpty) partRows.add(_ServicePartDraft());
     if (laborRows.isEmpty) laborRows.add(_ServiceLaborDraft());
     final photos = <Uint8List>[];
@@ -3412,6 +3454,26 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
               );
               for (final file in picked?.files ?? const <PlatformFile>[]) {
                 if (file.bytes != null) photos.add(file.bytes!);
+              }
+            }
+            setDialogState(() {});
+          }
+
+          Future<void> addUpdatePhotos(
+            _ServiceUpdateDraft update,
+            ImageSource? source,
+          ) async {
+            if (source != null) {
+              final picked = await ImagePicker().pickImage(source: source);
+              if (picked != null) update.photos.add(await picked.readAsBytes());
+            } else {
+              final picked = await FilePicker.platform.pickFiles(
+                type: FileType.image,
+                allowMultiple: true,
+                withData: true,
+              );
+              for (final file in picked?.files ?? const <PlatformFile>[]) {
+                if (file.bytes != null) update.photos.add(file.bytes!);
               }
             }
             setDialogState(() {});
@@ -3550,6 +3612,171 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
                               ),
                             ],
                           ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Container(
+                      padding: const EdgeInsets.all(15),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF103B6A),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFF6DB6FF)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              const Icon(Icons.timeline_rounded),
+                              const SizedBox(width: 9),
+                              const Expanded(
+                                child: Text(
+                                  'Novedades y avances del servicio',
+                                  style: TextStyle(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                              ),
+                              TextButton.icon(
+                                onPressed: () => setDialogState(
+                                  () => updateRows.add(_ServiceUpdateDraft()),
+                                ),
+                                icon: const Icon(Icons.add_circle_outline),
+                                label: const Text('Agregar novedad'),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 3),
+                          const Text(
+                            'El cliente verá cada avance al publicar la orden. Puedes adjuntar fotos a cada novedad.',
+                            style: TextStyle(
+                              color: Color(0xFFD7E8FA),
+                              fontSize: 12,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          if (updateRows.isEmpty)
+                            const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 8),
+                              child: Text(
+                                'Aún no hay novedades registradas.',
+                                style: TextStyle(color: Color(0xFFD7E8FA)),
+                              ),
+                            ),
+                          for (var index = 0; index < updateRows.length; index++)
+                            Container(
+                              margin: const EdgeInsets.only(bottom: 10),
+                              padding: const EdgeInsets.all(11),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF0B2446),
+                                borderRadius: BorderRadius.circular(9),
+                                border: Border.all(
+                                  color: const Color(0xFF77B9F5),
+                                ),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.update_rounded,
+                                        color: Color(0xFF73C3FF),
+                                      ),
+                                      const SizedBox(width: 7),
+                                      Expanded(
+                                        child: Text(
+                                          '${updateRows[index].createdAt.day.toString().padLeft(2, '0')}/${updateRows[index].createdAt.month.toString().padLeft(2, '0')}/${updateRows[index].createdAt.year} · ${updateRows[index].createdAt.hour.toString().padLeft(2, '0')}:${updateRows[index].createdAt.minute.toString().padLeft(2, '0')}',
+                                          style: const TextStyle(
+                                            color: Color(0xFFD7E8FA),
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ),
+                                      IconButton(
+                                        tooltip: 'Eliminar novedad',
+                                        onPressed: () => setDialogState(() {
+                                          updateRows[index].dispose();
+                                          updateRows.removeAt(index);
+                                        }),
+                                        icon: const Icon(
+                                          Icons.delete_outline,
+                                          color: Color(0xFFFF7777),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  TextField(
+                                    controller: updateRows[index].message,
+                                    minLines: 2,
+                                    maxLines: 4,
+                                    onChanged: (_) => setDialogState(() {}),
+                                    decoration: const InputDecoration(
+                                      hintText: 'Ej. Se encontró desgaste adicional en la cadena.',
+                                      labelText: 'Novedad o avance para el cliente',
+                                      alignLabelWithHint: true,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 8,
+                                    crossAxisAlignment: WrapCrossAlignment.center,
+                                    children: [
+                                      for (var photoIndex = 0;
+                                          photoIndex < updateRows[index].photos.length;
+                                          photoIndex++)
+                                        Stack(
+                                          children: [
+                                            ClipRRect(
+                                              borderRadius: BorderRadius.circular(6),
+                                              child: Image.memory(
+                                                updateRows[index].photos[photoIndex],
+                                                width: 68,
+                                                height: 54,
+                                                fit: BoxFit.cover,
+                                              ),
+                                            ),
+                                            Positioned(
+                                              top: -5,
+                                              right: -5,
+                                              child: IconButton(
+                                                visualDensity: VisualDensity.compact,
+                                                onPressed: () => setDialogState(
+                                                  () => updateRows[index].photos.removeAt(photoIndex),
+                                                ),
+                                                icon: const Icon(
+                                                  Icons.cancel,
+                                                  color: Color(0xFFFF7777),
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      OutlinedButton.icon(
+                                        onPressed: () => addUpdatePhotos(
+                                          updateRows[index],
+                                          ImageSource.camera,
+                                        ),
+                                        icon: const Icon(Icons.camera_alt_outlined),
+                                        label: const Text('Tomar foto'),
+                                      ),
+                                      OutlinedButton.icon(
+                                        onPressed: () => addUpdatePhotos(
+                                          updateRows[index],
+                                          null,
+                                        ),
+                                        icon: const Icon(Icons.add_photo_alternate_outlined),
+                                        label: const Text('Subir fotos'),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
                         ],
                       ),
                     ),
@@ -3966,6 +4193,10 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
         .map((row) => row.toLine())
         .where((row) => row.name.isNotEmpty)
         .toList();
+    final finalUpdates = updateRows
+        .map((row) => row.toUpdate())
+        .whereType<ClientServiceUpdate>()
+        .toList();
     final finalLabor = laborRows
         .map((row) => row.toLine())
         .where((row) => row.description.isNotEmpty || row.priceCents > 0)
@@ -3975,6 +4206,9 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
         row.dispose();
       }
       for (final row in laborRows) {
+        row.dispose();
+      }
+      for (final row in updateRows) {
         row.dispose();
       }
       mechanic.dispose();
@@ -4000,6 +4234,9 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
       for (final row in laborRows) {
         row.dispose();
       }
+      for (final row in updateRows) {
+        row.dispose();
+      }
       mechanic.dispose();
       mileage.dispose();
       diagnosis.dispose();
@@ -4016,6 +4253,7 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
           parts: finalParts,
           labor: finalLabor,
           photosBase64: photos.map(base64Encode).toList(),
+          updates: finalUpdates,
         ),
       );
       await _load();
@@ -4033,6 +4271,9 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
         row.dispose();
       }
       for (final row in laborRows) {
+        row.dispose();
+      }
+      for (final row in updateRows) {
         row.dispose();
       }
       mechanic.dispose();
@@ -5220,11 +5461,6 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
                   label: const Text('Aceptar cita'),
                 ),
               OutlinedButton.icon(
-                onPressed: () => _addServiceNote(item),
-                icon: const Icon(Icons.note_add_outlined),
-                label: const Text('Agregar novedad'),
-              ),
-              OutlinedButton.icon(
                 onPressed: () => _showMotorcycleHistory(item),
                 icon: const Icon(Icons.history_rounded),
                 label: const Text('Historial de esta moto'),
@@ -5945,14 +6181,6 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
                           ),
                         ),
                       ],
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: TextButton.icon(
-                          onPressed: () => _addServiceNote(item),
-                          icon: const Icon(Icons.note_add_outlined),
-                          label: const Text('Agregar novedad o daño'),
-                        ),
-                      ),
                     ],
                   );
                   final picker = Column(

@@ -6074,6 +6074,85 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
                   ),
                 )
               else ...[
+                if (report.updates.isNotEmpty) ...[
+                  const Text(
+                    'Novedades y avances del taller',
+                    style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900),
+                  ),
+                  const SizedBox(height: 8),
+                  for (final update in report.updates.reversed)
+                    Container(
+                      width: double.infinity,
+                      margin: const EdgeInsets.only(bottom: 9),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF22272D),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: widget.brand.accentColor.withValues(alpha: .5),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.update_rounded,
+                                size: 18,
+                                color: widget.brand.accentColor,
+                              ),
+                              const SizedBox(width: 7),
+                              Text(
+                                _serviceUpdateDate(update.createdAt),
+                                style: const TextStyle(
+                                  color: Color(0xFFBAC0C7),
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 7),
+                          Text(update.message),
+                          if (_updatePhotoBytes(update).isNotEmpty) ...[
+                            const SizedBox(height: 9),
+                            Wrap(
+                              spacing: 7,
+                              runSpacing: 7,
+                              children: [
+                                for (final photo in _updatePhotoBytes(update))
+                                  GestureDetector(
+                                    onTap: () => showDialog<void>(
+                                      context: sheetContext,
+                                      builder: (_) => Dialog(
+                                        backgroundColor: Colors.black,
+                                        child: InteractiveViewer(
+                                          child: Image.memory(
+                                            photo,
+                                            fit: BoxFit.contain,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    child: ClipRRect(
+                                      borderRadius: BorderRadius.circular(7),
+                                      child: Image.memory(
+                                        photo,
+                                        width: 88,
+                                        height: 68,
+                                        fit: BoxFit.cover,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  const SizedBox(height: 9),
+                ],
                 if (photoBytes.isNotEmpty) ...[
                   const Text(
                     'Fotos del servicio',
@@ -6250,6 +6329,21 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
     }
     return values;
   }
+
+  List<Uint8List> _updatePhotoBytes(ClientServiceUpdate update) {
+    final values = <Uint8List>[];
+    for (final value in update.photosBase64) {
+      try {
+        values.add(base64Decode(value));
+      } catch (_) {
+        // Una foto dañada no debe ocultar las demás evidencias.
+      }
+    }
+    return values;
+  }
+
+  String _serviceUpdateDate(DateTime value) =>
+      '${_date(value)} · ${_formatTime12h('${value.hour.toString().padLeft(2, '0')}:${value.minute.toString().padLeft(2, '0')}')}';
 
   Widget _serviceDetailRow(
     IconData icon,

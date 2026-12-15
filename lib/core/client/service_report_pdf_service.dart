@@ -36,6 +36,30 @@ class ServiceReportPdfService {
             _data('Kilometraje', report.mileage),
           if (report.diagnosis.trim().isNotEmpty)
             _data('Diagnóstico, daños o novedades', report.diagnosis),
+          if (report.updates.isNotEmpty) ...[
+            pw.SizedBox(height: 12),
+            pw.Text(
+              'NOVEDADES Y AVANCES DEL TALLER',
+              style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+            ),
+            pw.SizedBox(height: 5),
+            ...report.updates.reversed.map(
+              (update) => pw.Padding(
+                padding: const pw.EdgeInsets.only(bottom: 5),
+                child: pw.RichText(
+                  text: pw.TextSpan(
+                    children: [
+                      pw.TextSpan(
+                        text: '${_dateTime(update.createdAt)}: ',
+                        style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+                      ),
+                      pw.TextSpan(text: update.message),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
           pw.SizedBox(height: 14),
           pw.Text(
             'REPUESTOS INSTALADOS',
@@ -163,4 +187,7 @@ class ServiceReportPdfService {
 
   String _date(DateTime value) =>
       '${value.day.toString().padLeft(2, '0')}/${value.month.toString().padLeft(2, '0')}/${value.year}';
+
+  String _dateTime(DateTime value) =>
+      '${_date(value)} ${value.hour.toString().padLeft(2, '0')}:${value.minute.toString().padLeft(2, '0')}';
 }

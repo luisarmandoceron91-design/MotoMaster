@@ -336,6 +336,39 @@ class ClientServiceLaborLine {
       );
 }
 
+/// Actualización cronológica escrita por el taller durante el servicio.
+/// Se publica junto con la orden para que el cliente pueda seguir los
+/// hallazgos y avances sin perder las evidencias de cada actualización.
+class ClientServiceUpdate {
+  const ClientServiceUpdate({
+    required this.message,
+    required this.createdAt,
+    this.photosBase64 = const [],
+  });
+
+  final String message;
+  final DateTime createdAt;
+  final List<String> photosBase64;
+
+  Map<String, dynamic> toMap() => {
+    'message': message,
+    'created_at': createdAt.toIso8601String(),
+    'photos_base64': photosBase64,
+  };
+
+  factory ClientServiceUpdate.fromMap(Map<String, dynamic> map) =>
+      ClientServiceUpdate(
+        message: map['message']?.toString() ?? '',
+        createdAt:
+            DateTime.tryParse(map['created_at']?.toString() ?? '') ??
+            DateTime.now(),
+        photosBase64: (map['photos_base64'] as List? ?? const [])
+            .map((item) => item.toString())
+            .where((item) => item.isNotEmpty)
+            .toList(),
+      );
+}
+
 class ClientServiceReport {
   const ClientServiceReport({
     this.published = false,
@@ -345,6 +378,7 @@ class ClientServiceReport {
     this.parts = const [],
     this.labor = const [],
     this.photosBase64 = const [],
+    this.updates = const [],
     this.updatedAt,
   });
 
@@ -357,6 +391,7 @@ class ClientServiceReport {
 
   /// Evidencias fotográficas cargadas por el taller y visibles al cliente.
   final List<String> photosBase64;
+  final List<ClientServiceUpdate> updates;
   final DateTime? updatedAt;
 
   int get partsSubtotalCents =>
@@ -373,6 +408,7 @@ class ClientServiceReport {
     List<ClientServiceReportLine>? parts,
     List<ClientServiceLaborLine>? labor,
     List<String>? photosBase64,
+    List<ClientServiceUpdate>? updates,
     DateTime? updatedAt,
   }) => ClientServiceReport(
     published: published ?? this.published,
@@ -382,6 +418,7 @@ class ClientServiceReport {
     parts: parts ?? this.parts,
     labor: labor ?? this.labor,
     photosBase64: photosBase64 ?? this.photosBase64,
+    updates: updates ?? this.updates,
     updatedAt: updatedAt ?? this.updatedAt,
   );
 
@@ -393,6 +430,7 @@ class ClientServiceReport {
     'parts': parts.map((item) => item.toMap()).toList(),
     'labor': labor.map((item) => item.toMap()).toList(),
     'photos_base64': photosBase64,
+    'updates': updates.map((item) => item.toMap()).toList(),
     'updated_at': updatedAt?.toIso8601String(),
   };
 
@@ -422,6 +460,15 @@ class ClientServiceReport {
     photosBase64: (map['photos_base64'] as List? ?? const [])
         .map((item) => item.toString())
         .where((item) => item.isNotEmpty)
+        .toList(),
+    updates: (map['updates'] as List? ?? const [])
+        .whereType<Map>()
+        .map(
+          (item) => ClientServiceUpdate.fromMap(
+            Map<String, dynamic>.from(item),
+          ),
+        )
+        .where((item) => item.message.trim().isNotEmpty)
         .toList(),
     updatedAt: DateTime.tryParse(map['updated_at']?.toString() ?? ''),
   );
