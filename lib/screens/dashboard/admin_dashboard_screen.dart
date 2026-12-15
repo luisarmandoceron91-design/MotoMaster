@@ -5206,10 +5206,6 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
             },
           ),
           const SizedBox(height: 16),
-          _serviceIntakeArea(item),
-          const SizedBox(height: 16),
-          _serviceReportArea(item, report),
-          const SizedBox(height: 16),
           Wrap(
             spacing: 10,
             runSpacing: 10,
@@ -5228,12 +5224,21 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
                 icon: const Icon(Icons.note_add_outlined),
                 label: const Text('Agregar novedad'),
               ),
+              OutlinedButton.icon(
+                onPressed: () => _showMotorcycleHistory(item),
+                icon: const Icon(Icons.history_rounded),
+                label: const Text('Historial de esta moto'),
+              ),
               FilledButton.icon(
                 onPressed: () => _editServiceReport(item),
-                icon: const Icon(Icons.edit_note_rounded),
+                icon: Icon(
+                  report.published
+                      ? Icons.article_outlined
+                      : Icons.edit_note_rounded,
+                ),
                 label: Text(
                   report.published
-                      ? 'Editar orden detallada'
+                      ? 'Ver / editar orden detallada'
                       : 'Completar orden detallada',
                 ),
               ),
@@ -5262,6 +5267,83 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
             ],
           ),
         ],
+      ),
+    );
+  }
+
+  Future<void> _showMotorcycleHistory(ClientAppointment appointment) async {
+    final history = _deliveredAppointments
+        .where(
+          (item) =>
+              item.motorcycleId == appointment.motorcycleId ||
+              (item.motorcycleId.isEmpty &&
+                  item.motorcycleName == appointment.motorcycleName),
+        )
+        .toList();
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xFF171D24),
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: SizedBox(
+          height: 460,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 6, 20, 22),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Historial · ${appointment.motorcycleName}',
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'Servicios entregados anteriormente para esta moto.',
+                  style: TextStyle(color: Color(0xFFB6C0C9)),
+                ),
+                const SizedBox(height: 14),
+                Expanded(
+                  child: history.isEmpty
+                      ? const Center(
+                          child: Text(
+                            'Esta moto aún no tiene servicios entregados.',
+                          ),
+                        )
+                      : ListView.separated(
+                          itemCount: history.length,
+                          separatorBuilder: (_, _) => const SizedBox(height: 9),
+                          itemBuilder: (context, index) {
+                            final item = history[index];
+                            return ListTile(
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                side: const BorderSide(
+                                  color: Color(0xFF3C4854),
+                                ),
+                              ),
+                              leading: const CircleAvatar(
+                                child: Icon(Icons.verified_rounded),
+                              ),
+                              title: Text(item.serviceType),
+                              subtitle: Text(
+                                '${_agendaDate(item.date)} · ${item.serviceReport.mechanicName.isEmpty ? 'Sin mecánico registrado' : item.serviceReport.mechanicName}',
+                              ),
+                              trailing: const Icon(Icons.chevron_right_rounded),
+                              onTap: () {
+                                Navigator.pop(sheetContext);
+                                _showHistoryDetails(item);
+                              },
+                            );
+                          },
+                        ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
