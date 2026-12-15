@@ -1801,6 +1801,7 @@ class _WorkshopAgendaPanelState extends State<_WorkshopAgendaPanel> {
   String _filter = 'Todas';
   String? _selectedId;
   Timer? _refreshTimer;
+  RealtimeChannel? _appointmentsChannel;
 
   @override
   void initState() {
@@ -1808,6 +1809,7 @@ class _WorkshopAgendaPanelState extends State<_WorkshopAgendaPanel> {
     ClientServiceStore.revision.addListener(_load);
     _search.addListener(() => setState(() {}));
     _load();
+    _listenForAppointmentChanges();
     // Mantiene la agenda sincronizada aunque la cita haya sido creada desde
     // otro celular. Las finalizadas no vuelven a la agenda operativa.
     _refreshTimer = Timer.periodic(const Duration(seconds: 12), (_) => _load());
@@ -1817,8 +1819,31 @@ class _WorkshopAgendaPanelState extends State<_WorkshopAgendaPanel> {
   void dispose() {
     ClientServiceStore.revision.removeListener(_load);
     _refreshTimer?.cancel();
+    if (_appointmentsChannel != null) {
+      ApiClient().client.removeChannel(_appointmentsChannel!);
+    }
     _search.dispose();
     super.dispose();
+  }
+
+  void _listenForAppointmentChanges() {
+    if (!ApiClient.cloudEnabled || widget.workshopId.isEmpty) return;
+    _appointmentsChannel = ApiClient().client
+        .channel('agenda-appointments-${widget.workshopId}')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'appointments',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'workshop_id',
+            value: widget.workshopId,
+          ),
+          callback: (_) {
+            if (mounted) _load();
+          },
+        )
+        .subscribe();
   }
 
   Future<void> _load() async {
@@ -2951,6 +2976,7 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
   String? _selectedServiceId;
   final _serviceSearch = TextEditingController();
   String _serviceStageFilter = 'Todas';
+  RealtimeChannel? _appointmentsChannel;
 
   @override
   void initState() {
@@ -2958,13 +2984,37 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
     _serviceSearch.addListener(() => setState(() {}));
     ClientServiceStore.revision.addListener(_load);
     _load();
+    _listenForAppointmentChanges();
   }
 
   @override
   void dispose() {
     _serviceSearch.dispose();
     ClientServiceStore.revision.removeListener(_load);
+    if (_appointmentsChannel != null) {
+      ApiClient().client.removeChannel(_appointmentsChannel!);
+    }
     super.dispose();
+  }
+
+  void _listenForAppointmentChanges() {
+    if (!ApiClient.cloudEnabled || widget.workshopId.isEmpty) return;
+    _appointmentsChannel = ApiClient().client
+        .channel('service-appointments-${widget.workshopId}')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'appointments',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'workshop_id',
+            value: widget.workshopId,
+          ),
+          callback: (_) {
+            if (mounted) _load();
+          },
+        )
+        .subscribe();
   }
 
   List<ClientAppointment> get _filteredServiceAppointments {

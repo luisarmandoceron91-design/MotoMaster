@@ -23,8 +23,24 @@ class _AppNotificationsButtonState extends State<AppNotificationsButton> {
       .from('user_notifications')
       .stream(primaryKey: ['id'])
       .order('created_at', ascending: false)
-      .limit(40)
+      .limit(60)
       .map((rows) => rows.cast<Map<String, dynamic>>());
+
+  @override
+  void initState() {
+    super.initState();
+    _cleanupOldNotifications();
+  }
+
+  Future<void> _cleanupOldNotifications() async {
+    if (!ApiClient.cloudEnabled || _client.auth.currentUser == null) return;
+    try {
+      // Solo se limpia la bandeja; facturas, órdenes y chats se conservan.
+      await _client.rpc('cleanup_my_notifications');
+    } catch (_) {
+      // Una falla temporal de conexión no impide ver las notificaciones.
+    }
+  }
 
   Future<void> _open(List<Map<String, dynamic>> items) async {
     final unread = items

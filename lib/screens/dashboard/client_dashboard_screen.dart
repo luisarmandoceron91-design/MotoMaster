@@ -4585,6 +4585,7 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
   Timer? _availabilityTimer;
   Timer? _serviceRefreshTimer;
   RealtimeChannel? _availabilityChannel;
+  RealtimeChannel? _appointmentChannel;
   bool _showingDeactivation = false;
 
   String get _clientId =>
@@ -4617,6 +4618,7 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
     _reloadCartItemCount();
     _checkWorkshopAvailability();
     _listenForWorkshopAvailability();
+    _listenForAppointmentChanges();
     _availabilityTimer = Timer.periodic(
       const Duration(seconds: 5),
       (_) => _checkWorkshopAvailability(),
@@ -4638,7 +4640,30 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
     if (_availabilityChannel != null) {
       ApiClient().client.removeChannel(_availabilityChannel!);
     }
+    if (_appointmentChannel != null) {
+      ApiClient().client.removeChannel(_appointmentChannel!);
+    }
     super.dispose();
+  }
+
+  void _listenForAppointmentChanges() {
+    if (!ApiClient.cloudEnabled || widget.workshop.id.isEmpty) return;
+    _appointmentChannel = ApiClient().client
+        .channel('client-appointments-${widget.workshop.id}-$_clientId')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'appointments',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'workshop_id',
+            value: widget.workshop.id,
+          ),
+          callback: (_) {
+            if (mounted) _reload();
+          },
+        )
+        .subscribe();
   }
 
   void _listenForWorkshopAvailability() {
