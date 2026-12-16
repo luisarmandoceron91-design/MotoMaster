@@ -1678,6 +1678,7 @@ class _ClientCartPageState extends State<_ClientCartPage> {
   Map<String, CommerceProduct> _productsByKey = const {};
   var _loading = true;
   var _checkingOut = false;
+  int _loadVersion = 0;
 
   @override
   void initState() {
@@ -1693,6 +1694,7 @@ class _ClientCartPageState extends State<_ClientCartPage> {
   }
 
   Future<void> _load() async {
+    final requestVersion = ++_loadVersion;
     final items = await _cart.list(widget.clientId);
     final workshopIds = items.map((item) => item.workshopId).toSet();
     final productLists = await Future.wait(
@@ -1706,7 +1708,9 @@ class _ClientCartPageState extends State<_ClientCartPage> {
         if (itemKeys.contains(key)) productsByKey[key] = product;
       }
     }
-    if (mounted)
+    // Nunca dejamos que una carga anterior (por ejemplo, la que se inició
+    // antes de pulsar +) reemplace la cantidad más nueva del carrito.
+    if (mounted && requestVersion == _loadVersion)
       setState(() {
         _items = items;
         _productsByKey = productsByKey;
@@ -1767,10 +1771,30 @@ class _ClientCartPageState extends State<_ClientCartPage> {
   }
 
   Future<void> _updateQuantity(ClientCartItem item, int quantity) async {
-    await _cart.setQuantity(widget.clientId, item, quantity);
-    // El cambio debe reflejarse de inmediato en los controles, el distintivo
-    // del carrito y el total, incluso antes del siguiente refresco global.
-    await _load();
+    final current = _items.where((value) => value.key == item.key).firstOrNull;
+    if (current == null) return;
+    // Actualización optimista: el número, subtotal, total y contador cambian
+    // al instante, sin esperar la lectura de almacenamiento o de la nube.
+    setState(() {
+      if (quantity < 1) {
+        _items = _items.where((value) => value.key != item.key).toList();
+      } else {
+        _items = _items
+            .map(
+              (value) => value.key == item.key
+                  ? current.copyWith(quantity: quantity)
+                  : value,
+            )
+            .toList();
+      }
+    });
+    try {
+      await _cart.setQuantity(widget.clientId, current, quantity);
+      await _load();
+    } catch (_) {
+      // Si ocurriera un error, recarga el estado real del carrito.
+      await _load();
+    }
   }
 
   Future<void> _removeItem(ClientCartItem item) async {
