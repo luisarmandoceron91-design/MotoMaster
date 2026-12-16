@@ -1226,30 +1226,6 @@ class _PartsPageState extends State<_PartsPage> {
     if (!mounted) return;
     HapticFeedback.lightImpact();
     _showCartFlight(product, cartCount);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 2),
-        content: TweenAnimationBuilder<double>(
-          duration: const Duration(milliseconds: 450),
-          curve: Curves.easeOutBack,
-          tween: Tween(begin: -34, end: 0),
-          builder: (context, offset, child) =>
-              Transform.translate(offset: Offset(0, offset), child: child),
-          child: Row(
-            children: [
-              const Icon(Icons.shopping_cart_rounded),
-              const SizedBox(width: 10),
-              Expanded(child: Text('${product.name} se agregó al carrito.')),
-            ],
-          ),
-        ),
-        action: SnackBarAction(
-          label: 'VER CARRITO',
-          onPressed: () => Navigator.pop(context),
-        ),
-      ),
-    );
   }
 
   void _showCartFlight(CommerceProduct product, int cartCount) {
@@ -1790,6 +1766,18 @@ class _ClientCartPageState extends State<_ClientCartPage> {
     }
   }
 
+  Future<void> _updateQuantity(ClientCartItem item, int quantity) async {
+    await _cart.setQuantity(widget.clientId, item, quantity);
+    // El cambio debe reflejarse de inmediato en los controles, el distintivo
+    // del carrito y el total, incluso antes del siguiente refresco global.
+    await _load();
+  }
+
+  Future<void> _removeItem(ClientCartItem item) async {
+    await _cart.remove(widget.clientId, item);
+    await _load();
+  }
+
   Future<void> _checkoutItem(ClientCartItem item) async {
     if (_checkingOut) return;
     final product = _productsByKey[item.key];
@@ -2106,16 +2094,15 @@ class _ClientCartPageState extends State<_ClientCartPage> {
                 item: item,
                 product: _productsByKey[item.key],
                 accent: widget.accent,
-                onDecrease: () =>
-                    _cart.setQuantity(widget.clientId, item, item.quantity - 1),
+                onDecrease: () => _updateQuantity(item, item.quantity - 1),
                 onIncrease: () {
                   final available =
                       _productsByKey[item.key]?.stock ?? item.quantity;
                   if (item.quantity < available) {
-                    _cart.setQuantity(widget.clientId, item, item.quantity + 1);
+                    _updateQuantity(item, item.quantity + 1);
                   }
                 },
-                onRemove: () => _cart.remove(widget.clientId, item),
+                onRemove: () => _removeItem(item),
                 onOpen: _productsByKey[item.key] == null
                     ? null
                     : () =>
@@ -2213,91 +2200,89 @@ class _CartItemCard extends StatelessWidget {
     final photos = product?.photos ?? const [];
     final stock = product?.stock;
     final soldOut = product == null || product!.stock <= 0 || !product!.active;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xEE191B1E),
         borderRadius: BorderRadius.circular(16),
-        onTap: onOpen,
-        child: Container(
-          margin: const EdgeInsets.only(bottom: 12),
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: const Color(0xEE191B1E),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: soldOut
-                  ? const Color(0x66FF727A)
-                  : const Color(0xFF363940),
-            ),
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Material(
-                color: Colors.transparent,
-                child: InkWell(
+        border: Border.all(
+          color: soldOut ? const Color(0x66FF727A) : const Color(0xFF363940),
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: photos.isEmpty
+                  ? null
+                  : () => showProductGallery(
+                      context,
+                      photos: photos,
+                      accent: accent,
+                    ),
+              child: Ink(
+                width: 94,
+                height: 94,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF252B31),
                   borderRadius: BorderRadius.circular(12),
-                  onTap: photos.isEmpty
-                      ? null
-                      : () => showProductGallery(
-                          context,
-                          photos: photos,
-                          accent: accent,
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      if (photos.isNotEmpty)
+                        Image.memory(
+                          photos.first,
+                          fit: BoxFit.cover,
+                          filterQuality: FilterQuality.high,
+                        )
+                      else
+                        Icon(
+                          Icons.inventory_2_outlined,
+                          color: accent,
+                          size: 34,
                         ),
-                  child: Ink(
-                    width: 94,
-                    height: 94,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF252B31),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          if (photos.isNotEmpty)
-                            Image.memory(
-                              photos.first,
-                              fit: BoxFit.cover,
-                              filterQuality: FilterQuality.high,
-                            )
-                          else
-                            Icon(
-                              Icons.inventory_2_outlined,
-                              color: accent,
-                              size: 34,
+                      if (photos.isNotEmpty)
+                        const Positioned(
+                          right: 5,
+                          bottom: 5,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: Color(0xBB101214),
+                              shape: BoxShape.circle,
                             ),
-                          if (photos.isNotEmpty)
-                            const Positioned(
-                              right: 5,
-                              bottom: 5,
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  color: Color(0xBB101214),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: Padding(
-                                  padding: EdgeInsets.all(5),
-                                  child: Icon(Icons.zoom_in_rounded, size: 16),
-                                ),
-                              ),
+                            child: Padding(
+                              padding: EdgeInsets.all(5),
+                              child: Icon(Icons.zoom_in_rounded, size: 16),
                             ),
-                        ],
-                      ),
-                    ),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
+                    Expanded(
+                      child: InkWell(
+                        onTap: onOpen,
+                        borderRadius: BorderRadius.circular(6),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
                           child: Text(
                             item.productName,
                             maxLines: 2,
@@ -2305,108 +2290,108 @@ class _CartItemCard extends StatelessWidget {
                             style: const TextStyle(fontWeight: FontWeight.w900),
                           ),
                         ),
-                        IconButton(
-                          tooltip: 'Eliminar del carrito',
-                          onPressed: onRemove,
-                          visualDensity: VisualDensity.compact,
-                          icon: const Icon(
-                            Icons.delete_outline_rounded,
-                            color: Color(0xFFFF727A),
-                          ),
-                        ),
-                      ],
-                    ),
-                    Text(
-                      item.workshopName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: accent,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
                       ),
                     ),
-                    if (item.brand.isNotEmpty)
-                      Text(
-                        item.brand,
-                        style: const TextStyle(
-                          color: Color(0xFFB7BBC2),
-                          fontSize: 12,
-                        ),
+                    IconButton(
+                      tooltip: 'Eliminar del carrito',
+                      onPressed: onRemove,
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(
+                        Icons.delete_outline_rounded,
+                        color: Color(0xFFFF727A),
                       ),
-                    const SizedBox(height: 6),
-                    if (soldOut)
-                      const Text(
-                        'No disponible actualmente',
-                        style: TextStyle(
-                          color: Color(0xFFFF727A),
-                          fontSize: 12,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      )
-                    else
-                      Text(
-                        '$stock disponible(s)',
-                        style: const TextStyle(
-                          color: Color(0xFF80E8AC),
-                          fontSize: 12,
-                        ),
+                    ),
+                  ],
+                ),
+                Text(
+                  item.workshopName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: accent,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                if (item.brand.isNotEmpty)
+                  Text(
+                    item.brand,
+                    style: const TextStyle(
+                      color: Color(0xFFB7BBC2),
+                      fontSize: 12,
+                    ),
+                  ),
+                const SizedBox(height: 6),
+                if (soldOut)
+                  const Text(
+                    'No disponible actualmente',
+                    style: TextStyle(
+                      color: Color(0xFFFF727A),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  )
+                else
+                  Text(
+                    '$stock disponible(s)',
+                    style: const TextStyle(
+                      color: Color(0xFF80E8AC),
+                      fontSize: 12,
+                    ),
+                  ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    _QuantityButton(
+                      icon: Icons.remove_rounded,
+                      onPressed: onDecrease,
+                    ),
+                    Container(
+                      width: 38,
+                      height: 32,
+                      alignment: Alignment.center,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFF252B31),
+                        borderRadius: BorderRadius.horizontal(),
                       ),
-                    const SizedBox(height: 8),
-                    Row(
+                      child: Text(
+                        '${item.quantity}',
+                        style: const TextStyle(fontWeight: FontWeight.w900),
+                      ),
+                    ),
+                    _QuantityButton(
+                      icon: Icons.add_rounded,
+                      onPressed: soldOut || item.quantity >= (stock ?? 0)
+                          ? null
+                          : onIncrease,
+                    ),
+                    const Spacer(),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        _QuantityButton(
-                          icon: Icons.remove_rounded,
-                          onPressed: onDecrease,
-                        ),
-                        Container(
-                          width: 38,
-                          height: 32,
-                          alignment: Alignment.center,
-                          decoration: const BoxDecoration(
-                            color: Color(0xFF252B31),
-                            borderRadius: BorderRadius.horizontal(),
-                          ),
-                          child: Text(
-                            '${item.quantity}',
-                            style: const TextStyle(fontWeight: FontWeight.w900),
+                        Text(
+                          commerceMoney(item.unitPriceCents),
+                          style: TextStyle(
+                            color: accent,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
-                        _QuantityButton(
-                          icon: Icons.add_rounded,
-                          onPressed: soldOut || item.quantity >= (stock ?? 0)
-                              ? null
-                              : onIncrease,
-                        ),
-                        const Spacer(),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Text(
-                              commerceMoney(item.unitPriceCents),
-                              style: TextStyle(
-                                color: accent,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                            Text(
-                              'Subtotal ${commerceMoney(item.totalCents)}',
-                              style: const TextStyle(
-                                color: Color(0xFFB7BBC2),
-                                fontSize: 11,
-                              ),
-                            ),
-                          ],
+                        Text(
+                          'Subtotal ${commerceMoney(item.totalCents)}',
+                          style: const TextStyle(
+                            color: Color(0xFFB7BBC2),
+                            fontSize: 11,
+                          ),
                         ),
                       ],
                     ),
                   ],
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -5156,7 +5141,9 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
   Widget build(BuildContext context) {
     final accent = widget.brand.accentColor;
     return PopScope<void>(
-      canPop: false,
+      // En una sección primero vuelve al inicio del taller. Desde el inicio,
+      // el botón físico del celular vuelve al selector de talleres.
+      canPop: _tab == 0 && Navigator.of(context).canPop(),
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && _tab != 0) {
           setState(() {
@@ -5171,9 +5158,8 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
           backgroundColor: const Color(0xFF15171A),
           surfaceTintColor: Colors.transparent,
           automaticallyImplyLeading: false,
-          // Las secciones son parte del mismo taller. Volver desde Chat, Citas,
-          // Mis motos o Repuestos debe llevar al inicio del dashboard, no sacar
-          // al cliente a la lista de talleres.
+          // Las secciones son parte del mismo taller. La siguiente pulsación
+          // de atrás, ya estando en Inicio, vuelve al selector de talleres.
           leading: _tab == 0
               ? null
               : IconButton(

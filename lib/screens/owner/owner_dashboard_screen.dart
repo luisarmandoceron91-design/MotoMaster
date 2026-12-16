@@ -695,147 +695,158 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
             builder: (context, box) {
               final fullNav = box.maxWidth >= 1080;
               final rail = box.maxWidth >= 760 && !fullNav;
-              return Scaffold(
-                backgroundColor: _bg,
-                drawer: fullNav || rail
-                    ? null
-                    : Drawer(
-                        backgroundColor: _panel,
-                        child: SafeArea(child: _navigation(true)),
-                      ),
-                appBar: fullNav || rail
-                    ? null
-                    : AppBar(
-                        backgroundColor: _panel,
-                        automaticallyImplyLeading: false,
-                        leading: _section == _Section.summary
-                            ? null
-                            : IconButton(
-                                tooltip: 'Volver al resumen',
-                                onPressed: () =>
-                                    setState(() => _section = _Section.summary),
-                                icon: const Icon(Icons.arrow_back_rounded),
-                              ),
-                        title: const Text(
-                          'Centro de control',
-                          style: TextStyle(fontWeight: FontWeight.w800),
+              return PopScope<void>(
+                // En cada sección vuelve primero al resumen del control; en
+                // el resumen regresa al acceso anterior en vez de cerrar.
+                canPop:
+                    _section == _Section.summary &&
+                    Navigator.of(context).canPop(),
+                onPopInvokedWithResult: (didPop, _) {
+                  if (!didPop && _section != _Section.summary) {
+                    setState(() => _section = _Section.summary);
+                  }
+                },
+                child: Scaffold(
+                  backgroundColor: _bg,
+                  drawer: fullNav || rail
+                      ? null
+                      : Drawer(
+                          backgroundColor: _panel,
+                          child: SafeArea(child: _navigation(true)),
                         ),
-                        actions: [
-                          IconButton(
-                            tooltip: 'Actualizar datos desde la nube',
-                            onPressed: _loadingCloudData
-                                ? null
-                                : _refreshControlCenter,
-                            icon: const Icon(Icons.refresh_rounded),
+                  appBar: fullNav || rail
+                      ? null
+                      : AppBar(
+                          backgroundColor: _panel,
+                          automaticallyImplyLeading: false,
+                          leading: _section == _Section.summary
+                              ? null
+                              : IconButton(
+                                  tooltip: 'Volver al resumen',
+                                  onPressed: () => setState(
+                                    () => _section = _Section.summary,
+                                  ),
+                                  icon: const Icon(Icons.arrow_back_rounded),
+                                ),
+                          title: const Text(
+                            'Centro de control',
+                            style: TextStyle(fontWeight: FontWeight.w800),
                           ),
-                          IconButton(
-                            tooltip: 'Notificaciones',
-                            onPressed: _showNotifications,
-                            icon: Badge(
-                              isLabelVisible: !_notificationsRead,
-                              smallSize: 7,
-                              backgroundColor: _accent,
-                              child: const Icon(
-                                Icons.notifications_none_rounded,
+                          actions: [
+                            IconButton(
+                              tooltip: 'Actualizar datos desde la nube',
+                              onPressed: _loadingCloudData
+                                  ? null
+                                  : _refreshControlCenter,
+                              icon: const Icon(Icons.refresh_rounded),
+                            ),
+                            IconButton(
+                              tooltip: 'Notificaciones',
+                              onPressed: _showNotifications,
+                              icon: Badge(
+                                isLabelVisible: !_notificationsRead,
+                                smallSize: 7,
+                                backgroundColor: _accent,
+                                child: const Icon(
+                                  Icons.notifications_none_rounded,
+                                ),
                               ),
                             ),
+                            _profileMenu(34),
+                            const SizedBox(width: 14),
+                          ],
+                        ),
+                  body: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      if (widget.authController.ownerBackgroundEnabled)
+                        AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 380),
+                          child: Image.asset(
+                            _sectionBackground,
+                            key: ValueKey(_sectionBackground),
+                            fit: BoxFit.cover,
+                            alignment: Alignment.center,
                           ),
-                          _profileMenu(34),
-                          const SizedBox(width: 14),
-                        ],
-                      ),
-                body: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    if (widget.authController.ownerBackgroundEnabled)
-                      AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 380),
-                        child: Image.asset(
-                          _sectionBackground,
-                          key: ValueKey(_sectionBackground),
-                          fit: BoxFit.cover,
-                          alignment: Alignment.center,
+                        ),
+                      ColoredBox(
+                        color: Color.fromRGBO(
+                          7,
+                          10,
+                          13,
+                          widget.authController.ownerBackgroundEnabled
+                              ? .68 - (backgroundIntensity * .42)
+                              : .96,
                         ),
                       ),
-                    ColoredBox(
-                      color: Color.fromRGBO(
-                        7,
-                        10,
-                        13,
-                        widget.authController.ownerBackgroundEnabled
-                            ? .68 - (backgroundIntensity * .42)
-                            : .96,
-                      ),
-                    ),
-                    SafeArea(
-                      child: Row(
-                        children: [
-                          if (fullNav || rail)
-                            SizedBox(
-                              width: fullNav ? 230 : 76,
-                              child: _navigation(fullNav),
-                            ),
-                          Expanded(
-                            child: Column(
-                              children: [
-                                if (fullNav || rail) _topBar(),
-                                Expanded(
-                                  child: SingleChildScrollView(
-                                    padding: EdgeInsets.all(
-                                      box.maxWidth >= 760 ? 26 : 12,
-                                    ),
-                                    child: Center(
-                                      child: ConstrainedBox(
-                                        constraints: const BoxConstraints(
-                                          maxWidth: 980,
-                                        ),
-                                        child: Container(
-                                          padding: EdgeInsets.all(
-                                            box.maxWidth >= 760
-                                                ? (widget
-                                                          .authController
-                                                          .ownerCompactMode
-                                                      ? 16
-                                                      : 22)
-                                                : 14,
+                      SafeArea(
+                        child: Row(
+                          children: [
+                            if (fullNav || rail)
+                              SizedBox(
+                                width: fullNav ? 230 : 76,
+                                child: _navigation(fullNav),
+                              ),
+                            Expanded(
+                              child: Column(
+                                children: [
+                                  if (fullNav || rail) _topBar(),
+                                  Expanded(
+                                    child: SingleChildScrollView(
+                                      padding: EdgeInsets.all(
+                                        box.maxWidth >= 760 ? 26 : 12,
+                                      ),
+                                      child: Center(
+                                        child: ConstrainedBox(
+                                          constraints: const BoxConstraints(
+                                            maxWidth: 980,
                                           ),
-                                          decoration: BoxDecoration(
-                                            color: const Color(0x8F0C0F13),
-                                            border: Border.all(
-                                              color: _accent.withValues(
-                                                alpha: .78,
-                                              ),
-                                              width: 1.2,
+                                          child: Container(
+                                            padding: EdgeInsets.all(
+                                              box.maxWidth >= 760
+                                                  ? (widget
+                                                            .authController
+                                                            .ownerCompactMode
+                                                        ? 16
+                                                        : 22)
+                                                  : 14,
                                             ),
-                                            borderRadius: BorderRadius.circular(
-                                              8,
-                                            ),
-                                            boxShadow: [
-                                              BoxShadow(
-                                                color: Colors.black.withValues(
-                                                  alpha: .46,
+                                            decoration: BoxDecoration(
+                                              color: const Color(0x8F0C0F13),
+                                              border: Border.all(
+                                                color: _accent.withValues(
+                                                  alpha: .78,
                                                 ),
-                                                blurRadius: 28,
-                                                offset: const Offset(0, 14),
+                                                width: 1.2,
                                               ),
-                                            ],
-                                          ),
-                                          child: LayoutBuilder(
-                                            builder: (context, contentBox) =>
-                                                _content(contentBox.maxWidth),
+                                              borderRadius:
+                                                  BorderRadius.circular(8),
+                                              boxShadow: [
+                                                BoxShadow(
+                                                  color: Colors.black
+                                                      .withValues(alpha: .46),
+                                                  blurRadius: 28,
+                                                  offset: const Offset(0, 14),
+                                                ),
+                                              ],
+                                            ),
+                                            child: LayoutBuilder(
+                                              builder: (context, contentBox) =>
+                                                  _content(contentBox.maxWidth),
+                                            ),
                                           ),
                                         ),
                                       ),
                                     ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               );
             },
@@ -1042,7 +1053,10 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
       width: size,
       height: size,
       clipBehavior: Clip.antiAlias,
-      decoration: const BoxDecoration(shape: BoxShape.circle, color: _panelHigh),
+      decoration: const BoxDecoration(
+        shape: BoxShape.circle,
+        color: _panelHigh,
+      ),
       child: bytes == null
           ? Icon(Icons.person_outline_rounded, color: _accent)
           : Image.memory(
@@ -1052,10 +1066,8 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
               filterQuality: FilterQuality.high,
               isAntiAlias: true,
               gaplessPlayback: true,
-              errorBuilder: (_, _, _) => Icon(
-                Icons.person_outline_rounded,
-                color: _accent,
-              ),
+              errorBuilder: (_, _, _) =>
+                  Icon(Icons.person_outline_rounded, color: _accent),
             ),
     );
   }
@@ -4705,9 +4717,7 @@ class _OwnerSettingsState extends State<_OwnerSettings> {
   );
 
   Future<void> _pickAvatar() async {
-    final image = await ImagePicker().pickImage(
-      source: ImageSource.gallery,
-    );
+    final image = await ImagePicker().pickImage(source: ImageSource.gallery);
     final bytes = image == null ? null : await image.readAsBytes();
     if (bytes == null || bytes.isEmpty || !mounted) return;
     setState(() => _avatar = bytes);
@@ -4756,16 +4766,18 @@ class _OwnerSettingsState extends State<_OwnerSettings> {
           if (!verifiedCurrent) return;
           previousFactorId = factors.totp.first.id;
         } else {
-        final level = client.auth.mfa.getAuthenticatorAssuranceLevel();
-        if (level.currentLevel == AuthenticatorAssuranceLevels.aal2) {
-          if (mounted) {
-            setState(() => _twoFactor = true);
-            _toast('La verificación en dos pasos ya está activa en esta sesión.');
+          final level = client.auth.mfa.getAuthenticatorAssuranceLevel();
+          if (level.currentLevel == AuthenticatorAssuranceLevels.aal2) {
+            if (mounted) {
+              setState(() => _twoFactor = true);
+              _toast(
+                'La verificación en dos pasos ya está activa en esta sesión.',
+              );
+            }
+            return;
           }
+          await _verifyTwoFactorCode(client, factors.totp.first.id);
           return;
-        }
-        await _verifyTwoFactorCode(client, factors.totp.first.id);
-        return;
         }
       }
 
@@ -4849,7 +4861,9 @@ class _OwnerSettingsState extends State<_OwnerSettings> {
     } on AuthException catch (error) {
       _toast(error.message);
     } catch (_) {
-      _toast('No fue posible configurar la verificación. Revisa tu conexión e inténtalo de nuevo.');
+      _toast(
+        'No fue posible configurar la verificación. Revisa tu conexión e inténtalo de nuevo.',
+      );
     } finally {
       if (mounted) setState(() => _mfaBusy = false);
     }
@@ -4891,7 +4905,8 @@ class _OwnerSettingsState extends State<_OwnerSettings> {
     );
     codeController.dispose();
     if (code == null || code.trim().length != 6) {
-      if (mounted && code != null) _toast('Escribe los 6 dígitos del autenticador.');
+      if (mounted && code != null)
+        _toast('Escribe los 6 dígitos del autenticador.');
       return false;
     }
     await client.auth.mfa.challengeAndVerify(

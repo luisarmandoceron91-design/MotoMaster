@@ -680,7 +680,9 @@ class _DashboardScaffoldState extends State<_DashboardScaffold> {
       context,
     ).copyWith(textScaler: TextScaler.linear(_preferences.textScale));
     return PopScope<void>(
-      canPop: false,
+      // La primera pulsación regresa al resumen; desde allí vuelve a la
+      // pantalla anterior (acceso o selección), sin cerrar la aplicación.
+      canPop: _selected == 0 && Navigator.of(context).canPop(),
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && _selected != 0) {
           setState(() {
