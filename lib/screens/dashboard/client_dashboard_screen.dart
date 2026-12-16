@@ -4951,7 +4951,9 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
                     _tab = 4;
                   } else if (type.contains('appointment') ||
                       type.contains('cita')) {
-                    _tab = 1;
+                    // Las citas y su seguimiento viven en "Mi moto". El
+                    // índice 1 ahora corresponde a "Mis compras".
+                    _tab = 2;
                   } else if (type.contains('product') ||
                       type.contains('sale')) {
                     _tab = 3;
@@ -6486,9 +6488,11 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
   ]) async {
     if (_appointments.any((item) => item.isOpen)) {
       _notice(
-        'Ya tienes una cita activa. Para corregir fecha, hora, moto o servicio, cancélala primero desde Citas y solicita una nueva.',
+        'Ya tienes una cita activa. Para corregir fecha, hora, moto o servicio, cancélala primero desde Mi moto y solicita una nueva.',
       );
-      setState(() => _tab = 1);
+      // El botón Agendar no debe redirigir a Mis compras: la cita activa se
+      // consulta y se cancela desde Mi moto.
+      setState(() => _tab = 2);
       return;
     }
     if (_motorcycles.isEmpty) {

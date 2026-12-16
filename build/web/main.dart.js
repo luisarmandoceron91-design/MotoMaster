@@ -147204,7 +147204,7 @@ aOQ(a,b,c){return this.jx(a,b,c,null)},
 aOR(b0,b1,b2,b3){var s=0,r=A.n(t.H),q,p=2,o=[],n=this,m,l,k,j,i,h,g,f,e,d,c,b,a,a0,a1,a2,a3,a4,a5,a6,a7,a8,a9
 var $async$jx=A.j(function(b4,b5){if(b4===1){o.push(b5)
 s=p}for(;;)switch(s){case 0:a7={}
-if(J.Hu(n.x,new A.b_A())){n.mM("Ya tienes una cita activa. Para corregir fecha, hora, moto o servicio, canc\xe9lala primero desde Citas y solicita una nueva.")
+if(J.Hu(n.x,new A.b_A())){n.mM("Ya tienes una cita activa. Para corregir fecha, hora, moto o servicio, canc\xe9lala primero desde Mi moto y solicita una nueva.")
 n.D(new A.b_B(n))
 s=1
 break}if(J.eP(n.w)){n.mM("Primero agrega una moto para reservar el servicio.")
@@ -147520,7 +147520,7 @@ $S:276}
 A.b0i.prototype={
 $0(){var s=this,r=s.b
 if(r==="chat_message")s.a.z=4
-else if(B.h.n(r,"appointment")||B.h.n(r,"cita"))s.a.z=1
+else if(B.h.n(r,"appointment")||B.h.n(r,"cita"))s.a.z=2
 else if(B.h.n(r,"product")||B.h.n(r,"sale"))s.a.z=3},
 $S:0}
 A.b0n.prototype={
@@ -147820,7 +147820,7 @@ A.b_A.prototype={
 $1(a){return a.gH5()},
 $S:10}
 A.b_B.prototype={
-$0(){return this.a.z=1},
+$0(){return this.a.z=2},
 $S:0}
 A.b_C.prototype={
 $0(){return this.a.z=2},
