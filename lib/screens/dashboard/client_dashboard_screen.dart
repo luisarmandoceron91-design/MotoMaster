@@ -1681,12 +1681,15 @@ class _ClientCartPage extends StatefulWidget {
     required this.clientName,
     required this.accent,
     required this.onExploreProducts,
+    required this.onAskProduct,
   });
 
   final String clientId;
   final String clientName;
   final Color accent;
   final VoidCallback onExploreProducts;
+  final Future<void> Function(CommerceProduct product, String workshopId)
+  onAskProduct;
 
   @override
   State<_ClientCartPage> createState() => _ClientCartPageState();
@@ -1787,6 +1790,261 @@ class _ClientCartPageState extends State<_ClientCartPage> {
     }
   }
 
+  Future<void> _checkoutItem(ClientCartItem item) async {
+    if (_checkingOut) return;
+    final product = _productsByKey[item.key];
+    if (product == null || !product.available) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Este producto ya no está disponible.')),
+      );
+      return;
+    }
+    setState(() => _checkingOut = true);
+    try {
+      final quantity = item.quantity.clamp(1, product.stock).toInt();
+      await _commerce.createSandboxPurchase(
+        product: product,
+        workshopName: item.workshopName,
+        clientId: widget.clientId,
+        clientName: widget.clientName,
+        quantity: quantity,
+        paymentMethod: 'Mercado Pago',
+      );
+      await _cart.remove(widget.clientId, item);
+      await _load();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Compra de ${item.productName} registrada.')),
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('No fue posible completar esta compra.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _checkingOut = false);
+    }
+  }
+
+  Future<void> _showProductDetails(
+    ClientCartItem item,
+    CommerceProduct product,
+  ) async {
+    final photos = product.photos;
+    final rows = <(String, String)>[
+      ('Marca', product.brand.isEmpty ? 'No especificada' : product.brand),
+      if (product.partNumber.isNotEmpty)
+        ('Número de pieza', product.partNumber),
+      if (product.sku.isNotEmpty) ('Referencia / SKU', product.sku),
+      ('Condición', product.productCondition),
+      if (product.origin.isNotEmpty) ('Origen', product.origin),
+      if (product.oemCode.isNotEmpty) ('Código OEM', product.oemCode),
+    ];
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF171B20),
+      builder: (sheetContext) => SafeArea(
+        child: DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: .88,
+          minChildSize: .5,
+          maxChildSize: .96,
+          builder: (context, scrollController) => ListView(
+            controller: scrollController,
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+            children: [
+              const _Handle(),
+              const SizedBox(height: 10),
+              GestureDetector(
+                onTap: photos.isEmpty
+                    ? null
+                    : () => showProductGallery(
+                        sheetContext,
+                        photos: photos,
+                        accent: widget.accent,
+                      ),
+                child: Container(
+                  height: 280,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF22282E),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: photos.isEmpty
+                      ? Icon(
+                          Icons.inventory_2_outlined,
+                          color: widget.accent,
+                          size: 90,
+                        )
+                      : ClipRRect(
+                          borderRadius: BorderRadius.circular(14),
+                          child: Image.memory(
+                            photos.first,
+                            fit: BoxFit.contain,
+                            filterQuality: FilterQuality.high,
+                          ),
+                        ),
+                ),
+              ),
+              if (photos.isNotEmpty)
+                TextButton.icon(
+                  onPressed: () => showProductGallery(
+                    sheetContext,
+                    photos: photos,
+                    accent: widget.accent,
+                  ),
+                  icon: const Icon(Icons.photo_library_outlined),
+                  label: Text(
+                    photos.length > 1
+                        ? 'Ver todas las fotos (${photos.length})'
+                        : 'Ver foto en grande',
+                  ),
+                ),
+              const SizedBox(height: 8),
+              Text(
+                product.name,
+                style: const TextStyle(
+                  fontSize: 25,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: widget.accent.withValues(alpha: .12),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: widget.accent.withValues(alpha: .48),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.storefront_outlined, color: widget.accent),
+                    const SizedBox(width: 9),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Publicado por',
+                            style: TextStyle(
+                              color: Color(0xFFBAC0C7),
+                              fontSize: 11,
+                            ),
+                          ),
+                          Text(
+                            item.workshopName,
+                            style: const TextStyle(fontWeight: FontWeight.w900),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                commerceMoney(product.priceCents),
+                style: TextStyle(
+                  color: widget.accent,
+                  fontSize: 29,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              Text(
+                product.available
+                    ? '${product.stock} unidades disponibles'
+                    : 'Producto agotado',
+                style: TextStyle(
+                  color: product.available
+                      ? const Color(0xFF80E8AC)
+                      : const Color(0xFFFF727A),
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Descripción',
+                style: TextStyle(fontWeight: FontWeight.w900),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                product.description.isEmpty
+                    ? 'El taller no agregó una descripción adicional.'
+                    : product.description,
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Información del producto',
+                style: TextStyle(fontWeight: FontWeight.w900),
+              ),
+              const SizedBox(height: 8),
+              Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0xFF3C444D)),
+                ),
+                child: Column(
+                  children: [
+                    for (var index = 0; index < rows.length; index++)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        color: index.isOdd ? const Color(0xFF22272D) : null,
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                rows[index].$1,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            Expanded(child: Text(rows[index].$2)),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 20),
+              OutlinedButton.icon(
+                onPressed: () async {
+                  Navigator.pop(sheetContext);
+                  await widget.onAskProduct(product, item.workshopId);
+                },
+                icon: const Icon(Icons.chat_bubble_outline_rounded),
+                label: Text('Preguntar a ${item.workshopName}'),
+              ),
+              const SizedBox(height: 9),
+              FilledButton.icon(
+                onPressed: product.available && !_checkingOut
+                    ? () async {
+                        Navigator.pop(sheetContext);
+                        await _checkoutItem(item);
+                      }
+                    : null,
+                style: FilledButton.styleFrom(
+                  backgroundColor: widget.accent,
+                  foregroundColor: Colors.black,
+                ),
+                icon: const Icon(Icons.shopping_bag_outlined),
+                label: const Text('Comprar este producto'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final total = _items.fold<int>(0, (value, item) => value + item.totalCents);
@@ -1858,6 +2116,10 @@ class _ClientCartPageState extends State<_ClientCartPage> {
                   }
                 },
                 onRemove: () => _cart.remove(widget.clientId, item),
+                onOpen: _productsByKey[item.key] == null
+                    ? null
+                    : () =>
+                          _showProductDetails(item, _productsByKey[item.key]!),
               ),
             Container(
               padding: const EdgeInsets.all(16),
@@ -1935,6 +2197,7 @@ class _CartItemCard extends StatelessWidget {
     required this.onDecrease,
     required this.onIncrease,
     required this.onRemove,
+    this.onOpen,
   });
 
   final ClientCartItem item;
@@ -1943,197 +2206,207 @@ class _CartItemCard extends StatelessWidget {
   final VoidCallback onDecrease;
   final VoidCallback onIncrease;
   final VoidCallback onRemove;
+  final VoidCallback? onOpen;
 
   @override
   Widget build(BuildContext context) {
     final photos = product?.photos ?? const [];
     final stock = product?.stock;
     final soldOut = product == null || product!.stock <= 0 || !product!.active;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: const Color(0xEE191B1E),
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: soldOut ? const Color(0x66FF727A) : const Color(0xFF363940),
-        ),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Material(
-            color: Colors.transparent,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: photos.isEmpty
-                  ? null
-                  : () => showProductGallery(
-                      context,
-                      photos: photos,
-                      accent: accent,
+        onTap: onOpen,
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: const Color(0xEE191B1E),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: soldOut
+                  ? const Color(0x66FF727A)
+                  : const Color(0xFF363940),
+            ),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: photos.isEmpty
+                      ? null
+                      : () => showProductGallery(
+                          context,
+                          photos: photos,
+                          accent: accent,
+                        ),
+                  child: Ink(
+                    width: 94,
+                    height: 94,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF252B31),
+                      borderRadius: BorderRadius.circular(12),
                     ),
-              child: Ink(
-                width: 94,
-                height: 94,
-                decoration: BoxDecoration(
-                  color: const Color(0xFF252B31),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      if (photos.isNotEmpty)
-                        Image.memory(
-                          photos.first,
-                          fit: BoxFit.cover,
-                          filterQuality: FilterQuality.high,
-                        )
-                      else
-                        Icon(
-                          Icons.inventory_2_outlined,
-                          color: accent,
-                          size: 34,
-                        ),
-                      if (photos.isNotEmpty)
-                        const Positioned(
-                          right: 5,
-                          bottom: 5,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: Color(0xBB101214),
-                              shape: BoxShape.circle,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          if (photos.isNotEmpty)
+                            Image.memory(
+                              photos.first,
+                              fit: BoxFit.cover,
+                              filterQuality: FilterQuality.high,
+                            )
+                          else
+                            Icon(
+                              Icons.inventory_2_outlined,
+                              color: accent,
+                              size: 34,
                             ),
-                            child: Padding(
-                              padding: EdgeInsets.all(5),
-                              child: Icon(Icons.zoom_in_rounded, size: 16),
+                          if (photos.isNotEmpty)
+                            const Positioned(
+                              right: 5,
+                              bottom: 5,
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: Color(0xBB101214),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Padding(
+                                  padding: EdgeInsets.all(5),
+                                  child: Icon(Icons.zoom_in_rounded, size: 16),
+                                ),
+                              ),
                             ),
-                          ),
-                        ),
-                    ],
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Text(
-                        item.productName,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.w900),
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Eliminar del carrito',
-                      onPressed: onRemove,
-                      visualDensity: VisualDensity.compact,
-                      icon: const Icon(
-                        Icons.delete_outline_rounded,
-                        color: Color(0xFFFF727A),
-                      ),
-                    ),
-                  ],
-                ),
-                Text(
-                  item.workshopName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: accent,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                if (item.brand.isNotEmpty)
-                  Text(
-                    item.brand,
-                    style: const TextStyle(
-                      color: Color(0xFFB7BBC2),
-                      fontSize: 12,
-                    ),
-                  ),
-                const SizedBox(height: 6),
-                if (soldOut)
-                  const Text(
-                    'No disponible actualmente',
-                    style: TextStyle(
-                      color: Color(0xFFFF727A),
-                      fontSize: 12,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  )
-                else
-                  Text(
-                    '$stock disponible(s)',
-                    style: const TextStyle(
-                      color: Color(0xFF80E8AC),
-                      fontSize: 12,
-                    ),
-                  ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    _QuantityButton(
-                      icon: Icons.remove_rounded,
-                      onPressed: onDecrease,
-                    ),
-                    Container(
-                      width: 38,
-                      height: 32,
-                      alignment: Alignment.center,
-                      decoration: const BoxDecoration(
-                        color: Color(0xFF252B31),
-                        borderRadius: BorderRadius.horizontal(),
-                      ),
-                      child: Text(
-                        '${item.quantity}',
-                        style: const TextStyle(fontWeight: FontWeight.w900),
-                      ),
-                    ),
-                    _QuantityButton(
-                      icon: Icons.add_rounded,
-                      onPressed: soldOut || item.quantity >= (stock ?? 0)
-                          ? null
-                          : onIncrease,
-                    ),
-                    const Spacer(),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          commerceMoney(item.unitPriceCents),
-                          style: TextStyle(
-                            color: accent,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w800,
+                        Expanded(
+                          child: Text(
+                            item.productName,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w900),
                           ),
                         ),
-                        Text(
-                          'Subtotal ${commerceMoney(item.totalCents)}',
-                          style: const TextStyle(
-                            color: Color(0xFFB7BBC2),
-                            fontSize: 11,
+                        IconButton(
+                          tooltip: 'Eliminar del carrito',
+                          onPressed: onRemove,
+                          visualDensity: VisualDensity.compact,
+                          icon: const Icon(
+                            Icons.delete_outline_rounded,
+                            color: Color(0xFFFF727A),
                           ),
+                        ),
+                      ],
+                    ),
+                    Text(
+                      item.workshopName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: accent,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    if (item.brand.isNotEmpty)
+                      Text(
+                        item.brand,
+                        style: const TextStyle(
+                          color: Color(0xFFB7BBC2),
+                          fontSize: 12,
+                        ),
+                      ),
+                    const SizedBox(height: 6),
+                    if (soldOut)
+                      const Text(
+                        'No disponible actualmente',
+                        style: TextStyle(
+                          color: Color(0xFFFF727A),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      )
+                    else
+                      Text(
+                        '$stock disponible(s)',
+                        style: const TextStyle(
+                          color: Color(0xFF80E8AC),
+                          fontSize: 12,
+                        ),
+                      ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        _QuantityButton(
+                          icon: Icons.remove_rounded,
+                          onPressed: onDecrease,
+                        ),
+                        Container(
+                          width: 38,
+                          height: 32,
+                          alignment: Alignment.center,
+                          decoration: const BoxDecoration(
+                            color: Color(0xFF252B31),
+                            borderRadius: BorderRadius.horizontal(),
+                          ),
+                          child: Text(
+                            '${item.quantity}',
+                            style: const TextStyle(fontWeight: FontWeight.w900),
+                          ),
+                        ),
+                        _QuantityButton(
+                          icon: Icons.add_rounded,
+                          onPressed: soldOut || item.quantity >= (stock ?? 0)
+                              ? null
+                              : onIncrease,
+                        ),
+                        const Spacer(),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text(
+                              commerceMoney(item.unitPriceCents),
+                              style: TextStyle(
+                                color: accent,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            Text(
+                              'Subtotal ${commerceMoney(item.totalCents)}',
+                              style: const TextStyle(
+                                color: Color(0xFFB7BBC2),
+                                fontSize: 11,
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
                   ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -2216,6 +2489,7 @@ class _ClientCommerceEmpty extends StatelessWidget {
 
 class _SupportPage extends StatefulWidget {
   const _SupportPage({
+    super.key,
     required this.workshop,
     required this.accent,
     required this.profile,
@@ -4578,6 +4852,7 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
   Set<String> _hiddenServiceCardIds = const {};
   var _tab = 0;
   CommerceProduct? _productQuestion;
+  Workshop? _supportWorkshop;
   var _cartItemCount = 0;
   var _loading = true;
   var _refreshing = false;
@@ -4814,6 +5089,31 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
     return items.fold<int>(0, (total, item) => total + item.quantity);
   }
 
+  Future<void> _openProductChat(
+    CommerceProduct product,
+    String workshopId,
+  ) async {
+    Workshop target = widget.workshop;
+    if (workshopId != widget.workshop.id) {
+      try {
+        final workshops = await WorkshopRepository().listActive();
+        target = workshops.firstWhere((item) => item.id == workshopId);
+      } catch (_) {
+        if (!mounted) return;
+        _notice(
+          'No fue posible abrir el chat con el taller que publicó este producto. Inténtalo de nuevo.',
+        );
+        return;
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _supportWorkshop = target;
+      _productQuestion = product;
+      _tab = 4;
+    });
+  }
+
   Future<void> _showPartsCatalog() async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -4842,10 +5142,7 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
                 onAddToCart: _addToCart,
                 onOpenSupport: (product) {
                   Navigator.pop(catalogContext);
-                  setState(() {
-                    _productQuestion = product;
-                    _tab = 4;
-                  });
+                  _openProductChat(product, widget.workshop.id);
                 },
               ),
             ],
@@ -5031,10 +5328,14 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
                       clientId: _clientId,
                       clientName: _profile.fullName,
                       onExploreProducts: _showPartsCatalog,
+                      onAskProduct: _openProductChat,
                     ),
                     _SupportPage(
-                      workshop: widget.workshop,
-                      accent: accent,
+                      key: ValueKey(
+                        'support-${(_supportWorkshop ?? widget.workshop).id}',
+                      ),
+                      workshop: _supportWorkshop ?? widget.workshop,
+                      accent: (_supportWorkshop ?? widget.workshop).accentColor,
                       profile: _profile,
                       productQuestion: _productQuestion,
                     ),

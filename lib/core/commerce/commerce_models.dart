@@ -57,6 +57,7 @@ class CommerceProduct {
   final int minimumStock;
   final String supplier;
   final String location;
+
   /// Datos visibles en la ficha detallada del producto para el cliente.
   final String partNumber;
   final String packageWeight;
@@ -70,11 +71,11 @@ class CommerceProduct {
   final String? imagePath;
   final Uint8List? imageBytes;
 
-  /// Hasta cuatro fotografías del mismo producto, en el orden publicado.
+  /// Fotografías del mismo producto, en el orden publicado por el taller.
   final List<Uint8List> imageGallery;
 
   List<Uint8List> get photos => imageGallery.isNotEmpty
-      ? List.unmodifiable(imageGallery.take(4))
+      ? List.unmodifiable(imageGallery)
       : imageBytes == null
       ? const []
       : [imageBytes!];
@@ -199,7 +200,7 @@ class CommerceProduct {
 
 List<Uint8List> _decodeProductGallery(dynamic value) {
   if (value is! List) return const [];
-  return value.map(_decodeProductImage).whereType<Uint8List>().take(4).toList();
+  return value.map(_decodeProductImage).whereType<Uint8List>().toList();
 }
 
 Uint8List? _decodeProductImage(dynamic value) {

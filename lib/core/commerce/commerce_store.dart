@@ -85,13 +85,15 @@ class CommerceStore {
         // guardado en este taller pero aún no existe en la nube, lo intentamos
         // publicar otra vez. Esto evita que el inventario muestre solamente
         // parte de los repuestos después de una migración o cambio de equipo.
-        final missingFromCloud = localForWorkshop.where((local) {
-          return !cloud.any(
-            (remote) =>
-                remote.id == local.id ||
-                (remote.sku.isNotEmpty && remote.sku == local.sku),
-          );
-        }).toList(growable: false);
+        final missingFromCloud = localForWorkshop
+            .where((local) {
+              return !cloud.any(
+                (remote) =>
+                    remote.id == local.id ||
+                    (remote.sku.isNotEmpty && remote.sku == local.sku),
+              );
+            })
+            .toList(growable: false);
         var recoveredAny = false;
         for (final product in missingFromCloud) {
           try {
@@ -297,7 +299,7 @@ class CommerceStore {
 
   List<Uint8List> _decodeCloudGallery(dynamic value) {
     if (value is! List) return const [];
-    return value.map(_decodeCloudImage).whereType<Uint8List>().take(4).toList();
+    return value.map(_decodeCloudImage).whereType<Uint8List>().toList();
   }
 
   Uint8List? _decodeCloudImage(dynamic value) {
@@ -530,10 +532,10 @@ class CommerceStore {
       quantity: (firstItem['quantity'] as num?)?.toInt() ?? 1,
       unitPriceCents:
           ((firstItem['unit_price'] as num?)?.toDouble() ??
-                      (row['subtotal'] as num?)?.toDouble() ??
-                      0)
-                  .round() *
-              100,
+                  (row['subtotal'] as num?)?.toDouble() ??
+                  0)
+              .round() *
+          100,
       platformFeeCents:
           ((row['platform_fee'] as num?)?.toDouble() ?? 0).round() * 100,
       paymentMethod: row['payment_method']?.toString() ?? 'Pago virtual',

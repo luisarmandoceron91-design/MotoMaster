@@ -3,7 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 /// Galería reutilizable para que tanto el administrador como el cliente vean
-/// sin recortes las cuatro fotografías publicadas de un mismo producto.
+/// sin recortes todas las fotografías publicadas de un mismo producto.
 Future<void> showProductGallery(
   BuildContext context, {
   required List<Uint8List> photos,
@@ -15,7 +15,7 @@ Future<void> showProductGallery(
     MaterialPageRoute<void>(
       fullscreenDialog: true,
       builder: (_) => _ProductGalleryPage(
-        photos: photos.take(4).toList(growable: false),
+        photos: List.unmodifiable(photos),
         accent: accent,
         initialPage: initialPage.clamp(0, photos.length - 1),
       ),
@@ -80,7 +80,9 @@ class _ProductGalleryPageState extends State<_ProductGalleryPage> {
             child: IconButton.filled(
               tooltip: 'Cerrar galería',
               onPressed: () => Navigator.of(context).pop(),
-              style: IconButton.styleFrom(backgroundColor: const Color(0xCC20242A)),
+              style: IconButton.styleFrom(
+                backgroundColor: const Color(0xCC20242A),
+              ),
               icon: const Icon(Icons.close_rounded),
             ),
           ),
@@ -89,11 +91,16 @@ class _ProductGalleryPageState extends State<_ProductGalleryPage> {
               right: 18,
               bottom: 26,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 7,
+                ),
                 decoration: BoxDecoration(
                   color: const Color(0xD9000000),
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: widget.accent.withValues(alpha: .7)),
+                  border: Border.all(
+                    color: widget.accent.withValues(alpha: .7),
+                  ),
                 ),
                 child: Text('${_page + 1} / ${widget.photos.length}'),
               ),

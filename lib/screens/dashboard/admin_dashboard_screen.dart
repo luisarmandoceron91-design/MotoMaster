@@ -3665,7 +3665,11 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
                                 style: TextStyle(color: Color(0xFFD7E8FA)),
                               ),
                             ),
-                          for (var index = 0; index < updateRows.length; index++)
+                          for (
+                            var index = 0;
+                            index < updateRows.length;
+                            index++
+                          )
                             Container(
                               margin: const EdgeInsets.only(bottom: 10),
                               padding: const EdgeInsets.all(11),
@@ -3715,8 +3719,10 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
                                     maxLines: 4,
                                     onChanged: (_) => setDialogState(() {}),
                                     decoration: const InputDecoration(
-                                      hintText: 'Ej. Se encontró desgaste adicional en la cadena.',
-                                      labelText: 'Novedad o avance para el cliente',
+                                      hintText:
+                                          'Ej. Se encontró desgaste adicional en la cadena.',
+                                      labelText:
+                                          'Novedad o avance para el cliente',
                                       alignLabelWithHint: true,
                                     ),
                                   ),
@@ -3724,17 +3730,23 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
                                   Wrap(
                                     spacing: 8,
                                     runSpacing: 8,
-                                    crossAxisAlignment: WrapCrossAlignment.center,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
                                     children: [
-                                      for (var photoIndex = 0;
-                                          photoIndex < updateRows[index].photos.length;
-                                          photoIndex++)
+                                      for (
+                                        var photoIndex = 0;
+                                        photoIndex <
+                                            updateRows[index].photos.length;
+                                        photoIndex++
+                                      )
                                         Stack(
                                           children: [
                                             ClipRRect(
-                                              borderRadius: BorderRadius.circular(6),
+                                              borderRadius:
+                                                  BorderRadius.circular(6),
                                               child: Image.memory(
-                                                updateRows[index].photos[photoIndex],
+                                                updateRows[index]
+                                                    .photos[photoIndex],
                                                 width: 68,
                                                 height: 54,
                                                 fit: BoxFit.cover,
@@ -3744,9 +3756,11 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
                                               top: -5,
                                               right: -5,
                                               child: IconButton(
-                                                visualDensity: VisualDensity.compact,
+                                                visualDensity:
+                                                    VisualDensity.compact,
                                                 onPressed: () => setDialogState(
-                                                  () => updateRows[index].photos.removeAt(photoIndex),
+                                                  () => updateRows[index].photos
+                                                      .removeAt(photoIndex),
                                                 ),
                                                 icon: const Icon(
                                                   Icons.cancel,
@@ -3761,7 +3775,9 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
                                           updateRows[index],
                                           ImageSource.camera,
                                         ),
-                                        icon: const Icon(Icons.camera_alt_outlined),
+                                        icon: const Icon(
+                                          Icons.camera_alt_outlined,
+                                        ),
                                         label: const Text('Tomar foto'),
                                       ),
                                       OutlinedButton.icon(
@@ -3769,7 +3785,9 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
                                           updateRows[index],
                                           null,
                                         ),
-                                        icon: const Icon(Icons.add_photo_alternate_outlined),
+                                        icon: const Icon(
+                                          Icons.add_photo_alternate_outlined,
+                                        ),
                                         label: const Text('Subir fotos'),
                                       ),
                                     ],
@@ -10289,7 +10307,6 @@ class _WorkshopCommercePanelState extends State<_WorkshopCommercePanel> {
                           picked?.files
                               .map((file) => file.bytes)
                               .whereType<Uint8List>()
-                              .take(4)
                               .toList() ??
                           const <Uint8List>[];
                       if (photos.isEmpty) return;
@@ -10317,7 +10334,7 @@ class _WorkshopCommercePanelState extends State<_WorkshopCommercePanel> {
                                 Icon(Icons.upload_rounded, size: 38),
                                 SizedBox(height: 8),
                                 Text(
-                                  'Subir hasta 4 fotos del repuesto',
+                                  'Subir fotos del repuesto',
                                   style: TextStyle(fontWeight: FontWeight.w800),
                                 ),
                                 SizedBox(height: 4),
