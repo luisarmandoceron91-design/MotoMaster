@@ -184,7 +184,7 @@ begin
   v_new_status := case p_status
     when 'approved' then 'paid'
     when 'refunded' then 'refunded'
-    when 'cancelled', 'canceled', 'rejected' then 'cancelled'
+    when p_status in ('cancelled', 'canceled', 'rejected') then 'cancelled'
     else 'awaiting_payment'
   end;
 
@@ -202,7 +202,7 @@ begin
   where id = v_order.id;
   update public.payments set provider_payment_id = p_payment_id, preference_id = coalesce(p_preference_id, preference_id),
     status = case p_status when 'approved' then 'approved' when 'refunded' then 'refunded'
-      when 'cancelled', 'canceled' then 'cancelled' when 'rejected' then 'rejected' else 'pending' end,
+      when p_status in ('cancelled', 'canceled') then 'cancelled' when 'rejected' then 'rejected' else 'pending' end,
     raw_status = p_status, status_detail = p_status_detail,
     payment_method_id = p_payment_method_id, payment_type_id = p_payment_type_id,
     approved_at = case when p_status = 'approved' then coalesce(approved_at, now()) else approved_at end,
