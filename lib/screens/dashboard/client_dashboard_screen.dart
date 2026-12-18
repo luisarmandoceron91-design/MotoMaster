@@ -29,6 +29,7 @@ import '../../core/commerce/client_cart_store.dart';
 import '../../core/commerce/product_gallery.dart';
 import '../../core/commerce/commerce_receipt_service.dart';
 import '../../core/commerce/commerce_store.dart';
+import '../../core/commerce/mercado_pago_checkout_service.dart';
 import '../../core/networking/api_client.dart';
 import '../../core/notifications/app_notifications.dart';
 import '../../core/staff/workshop_mechanic_store.dart';
@@ -1289,7 +1290,6 @@ class _PartsPageState extends State<_PartsPage> {
 
   Future<void> _checkout(CommerceProduct product) async {
     var quantity = 1;
-    var method = 'Mercado Pago';
     final confirmed = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
@@ -1362,31 +1362,17 @@ class _PartsPageState extends State<_PartsPage> {
                       const SizedBox(width: 8),
                       IconButton.filledTonal(
                         tooltip: 'Sumar una unidad',
-                        onPressed: () => setModalState(() => quantity++),
+                        onPressed: quantity < product.stock
+                            ? () => setModalState(() => quantity++)
+                            : null,
                         icon: const Icon(Icons.add_rounded),
                       ),
                     ],
                   ),
-                  DropdownButtonFormField<String>(
-                    initialValue: method,
-                    decoration: const InputDecoration(
-                      labelText: 'Método de pago',
-                    ),
-                    items:
-                        const [
-                              'Mercado Pago',
-                              'PSE / bancos',
-                              'Efecty',
-                              'Tarjeta débito o crédito',
-                            ]
-                            .map(
-                              (value) => DropdownMenuItem(
-                                value: value,
-                                child: Text(value),
-                              ),
-                            )
-                            .toList(),
-                    onChanged: (value) => method = value ?? method,
+                  const SizedBox(height: 14),
+                  const Text(
+                    'En Mercado Pago verás los medios habilitados para este taller, como tarjeta, débito o PSE cuando estén disponibles.',
+                    style: TextStyle(color: Color(0xFFB7BBC2), fontSize: 12),
                   ),
                   const SizedBox(height: 14),
                   Container(
@@ -1429,7 +1415,7 @@ class _PartsPageState extends State<_PartsPage> {
                     child: FilledButton.icon(
                       onPressed: () => Navigator.pop(context, true),
                       icon: const Icon(Icons.lock_outline),
-                      label: const Text('Pagar de forma segura'),
+                      label: const Text('Pagar con Mercado Pago'),
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -1446,19 +1432,16 @@ class _PartsPageState extends State<_PartsPage> {
     );
     if (confirmed != true) return;
     try {
-      final order = await _store.createSandboxPurchase(
-        product: product,
-        workshopName: widget.workshop.name,
-        clientId: widget.clientId,
-        clientName: widget.clientName,
+      final checkout = await MercadoPagoCheckoutService().createCheckout(
+        productId: product.id,
         quantity: quantity,
-        paymentMethod: method,
       );
+      await MercadoPagoCheckoutService().open(checkout);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Pago de prueba aprobado. Código de retiro: ${order.pickupCode}',
+            'Abrimos Mercado Pago. La compra solo se confirmará cuando el pago sea aprobado.',
           ),
         ),
       );
@@ -1720,54 +1703,14 @@ class _ClientCartPageState extends State<_ClientCartPage> {
 
   Future<void> _checkout() async {
     if (_items.isEmpty || _checkingOut) return;
-    setState(() => _checkingOut = true);
-    var completed = 0;
-    final unavailable = <String>[];
-    try {
-      for (final item in List<ClientCartItem>.from(_items)) {
-        final products = await _commerce.listProducts(item.workshopId);
-        CommerceProduct? product;
-        for (final candidate in products) {
-          if (candidate.id == item.productId) {
-            product = candidate;
-            break;
-          }
-        }
-        if (product == null || !product.available) {
-          unavailable.add(item.productName);
-          continue;
-        }
-        final quantity = item.quantity.clamp(1, product.stock).toInt();
-        await _commerce.createSandboxPurchase(
-          product: product,
-          workshopName: item.workshopName,
-          clientId: widget.clientId,
-          clientName: widget.clientName,
-          quantity: quantity,
-          paymentMethod: 'Mercado Pago',
-        );
-        await _cart.remove(widget.clientId, item);
-        completed++;
-      }
-      await _load();
-      if (!mounted) return;
-      final details = unavailable.isEmpty
-          ? '$completed compra(s) registrada(s) correctamente.'
-          : '$completed compra(s) registrada(s). Revisa disponibilidad de: ${unavailable.join(', ')}.';
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(details)));
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('No fue posible completar el carrito: $error'),
-          ),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _checkingOut = false);
+    final workshops = _items.map((item) => item.workshopId).toSet();
+    if (workshops.length > 1) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Por seguridad cada taller recibe su propio pago. Usa “Comprar este producto” para elegir el pedido a pagar.'),
+      ));
+      return;
     }
+    await _checkoutItem(_items.first);
   }
 
   Future<void> _updateQuantity(ClientCartItem item, int quantity) async {
@@ -1814,27 +1757,20 @@ class _ClientCartPageState extends State<_ClientCartPage> {
     setState(() => _checkingOut = true);
     try {
       final quantity = item.quantity.clamp(1, product.stock).toInt();
-      await _commerce.createSandboxPurchase(
-        product: product,
-        workshopName: item.workshopName,
-        clientId: widget.clientId,
-        clientName: widget.clientName,
+      final checkout = await MercadoPagoCheckoutService().createCheckout(
+        productId: product.id,
         quantity: quantity,
-        paymentMethod: 'Mercado Pago',
       );
+      await MercadoPagoCheckoutService().open(checkout);
       await _cart.remove(widget.clientId, item);
       await _load();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Compra de ${item.productName} registrada.')),
+        SnackBar(content: Text('Abrimos Mercado Pago para ${item.productName}. La compra se confirmará al aprobarse el pago.')),
       );
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('No fue posible completar esta compra.'),
-          ),
-        );
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('No fue posible iniciar el pago: $error')));
       }
     } finally {
       if (mounted) setState(() => _checkingOut = false);
@@ -2182,7 +2118,7 @@ class _ClientCartPageState extends State<_ClientCartPage> {
                       label: Text(
                         _checkingOut
                             ? 'Procesando compras...'
-                            : 'Comprar desde el carrito',
+                            : 'Pagar con Mercado Pago',
                       ),
                       style: FilledButton.styleFrom(
                         backgroundColor: widget.accent,
