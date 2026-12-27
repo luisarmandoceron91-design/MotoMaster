@@ -2993,6 +2993,41 @@ class _ServiceUpdateDraft {
   void dispose() => message.dispose();
 }
 
+/// Miniatura reutilizable en el formulario responsivo de la orden. Mantiene la
+/// evidencia visible sin reducir el ancho disponible para los botones en móvil.
+class _ServicePhotoTile extends StatelessWidget {
+  const _ServicePhotoTile({required this.photo, required this.onDelete});
+
+  final Uint8List photo;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    children: [
+      ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: Image.memory(photo, width: 112, height: 86, fit: BoxFit.cover),
+      ),
+      Positioned(
+        top: 2,
+        right: 2,
+        child: CircleAvatar(
+          radius: 14,
+          backgroundColor: const Color(0xFFE53935),
+          child: IconButton(
+            padding: EdgeInsets.zero,
+            iconSize: 16,
+            color: Colors.white,
+            tooltip: 'Eliminar foto',
+            onPressed: onDelete,
+            icon: const Icon(Icons.delete_outline),
+          ),
+        ),
+      ),
+    ],
+  );
+}
+
 class _WorkshopServicePanel extends StatefulWidget {
   const _WorkshopServicePanel({required this.workshopId, required this.brand});
 
@@ -3403,6 +3438,12 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
       barrierDismissible: false,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) {
+          // Esta orden también se completa desde teléfonos. El diseño de
+          // escritorio usa tablas y filas horizontales; en una pantalla
+          // angosta cada una pasa a ser una tarjeta legible y táctil.
+          // Hasta 900 px usamos la composición vertical: cubre teléfonos y
+          // tabletas en vertical sin encoger columnas ni botones táctiles.
+          final isCompact = MediaQuery.sizeOf(context).width < 900;
           final cleanParts = partRows
               .map((row) => row.toLine())
               .where((row) => row.name.isNotEmpty)
@@ -3425,6 +3466,7 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
             TextInputType keyboard = TextInputType.text,
             TextAlign align = TextAlign.left,
             bool money = false,
+            String? hint,
           }) => TextField(
             controller: controller,
             keyboardType: keyboard,
@@ -3440,7 +3482,7 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
               isDense: true,
               border: InputBorder.none,
               contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-            ),
+            ).copyWith(hintText: hint),
           );
           Future<void> addPhotos(ImageSource? source) async {
             if (source != null) {
@@ -3483,36 +3525,41 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
 
           return Dialog(
             backgroundColor: const Color(0xFF0C2445),
-            insetPadding: const EdgeInsets.symmetric(
-              horizontal: 28,
-              vertical: 18,
+            insetPadding: EdgeInsets.symmetric(
+              horizontal: isCompact ? 12 : 28,
+              vertical: isCompact ? 8 : 18,
             ),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(20),
             ),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1240, maxHeight: 830),
+              constraints: BoxConstraints(
+                maxWidth: 1240,
+                maxHeight: isCompact
+                    ? MediaQuery.sizeOf(context).height * .94
+                    : 830,
+              ),
               child: SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
+                padding: EdgeInsets.all(isCompact ? 16 : 24),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.two_wheeler_rounded,
-                          size: 46,
+                          size: isCompact ? 31 : 46,
                           color: Colors.white,
                         ),
-                        const SizedBox(width: 14),
-                        const Expanded(
+                        SizedBox(width: isCompact ? 9 : 14),
+                        Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
                                 'Orden detallada del servicio',
                                 style: TextStyle(
-                                  fontSize: 29,
+                                  fontSize: isCompact ? 22 : 29,
                                   fontWeight: FontWeight.w900,
                                 ),
                               ),
@@ -3521,7 +3568,7 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
                                 'El cliente verá esta información en tiempo real y podrá descargar la factura.',
                                 style: TextStyle(
                                   color: Color(0xFFD2E0F5),
-                                  fontSize: 14,
+                                  fontSize: isCompact ? 12 : 14,
                                 ),
                               ),
                             ],
@@ -3532,7 +3579,8 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
                           onPressed: () => Navigator.pop(dialogContext, false),
                           icon: const Icon(Icons.close_rounded),
                         ),
-                        Container(
+                        if (!isCompact)
+                          Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 16,
                             vertical: 10,
@@ -3546,9 +3594,30 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
                             'Orden N.º ${appointment.id.isEmpty ? 'NUEVA' : appointment.id.substring(0, appointment.id.length < 8 ? appointment.id.length : 8).toUpperCase()}',
                             style: const TextStyle(fontWeight: FontWeight.w900),
                           ),
-                        ),
+                          ),
                       ],
                     ),
+                    if (isCompact) ...[
+                      const SizedBox(height: 10),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF1976D2),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: Colors.white54),
+                          ),
+                          child: Text(
+                            'Orden N.º ${appointment.id.isEmpty ? 'NUEVA' : appointment.id.substring(0, appointment.id.length < 8 ? appointment.id.length : 8).toUpperCase()}',
+                            style: const TextStyle(fontWeight: FontWeight.w900),
+                          ),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 18),
                     Container(
                       padding: const EdgeInsets.all(16),
@@ -3559,7 +3628,28 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
                       ),
                       child: Column(
                         children: [
-                          Row(
+                          isCompact
+                              ? Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      'Mecánico que atendió',
+                                      style: TextStyle(
+                                        fontSize: 17,
+                                        fontWeight: FontWeight.w900,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    TextField(
+                                      controller: mechanic,
+                                      decoration: const InputDecoration(
+                                        prefixIcon: Icon(Icons.engineering_outlined),
+                                        hintText: 'Nombre del mecánico',
+                                      ),
+                                    ),
+                                  ],
+                                )
+                              : Row(
                             children: [
                               const Expanded(
                                 child: Text(
@@ -3584,8 +3674,32 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
                               ),
                             ],
                           ),
-                          const SizedBox(height: 10),
-                          Row(
+                          SizedBox(height: isCompact ? 12 : 10),
+                          isCompact
+                              ? Column(
+                                  children: [
+                                    TextField(
+                                      controller: mileage,
+                                      keyboardType: TextInputType.number,
+                                      decoration: const InputDecoration(
+                                        prefixIcon: Icon(Icons.speed_outlined),
+                                        labelText: 'Kilometraje de ingreso',
+                                      ),
+                                    ),
+                                    const SizedBox(height: 12),
+                                    TextField(
+                                      controller: diagnosis,
+                                      minLines: 3,
+                                      maxLines: 5,
+                                      decoration: const InputDecoration(
+                                        prefixIcon: Icon(Icons.description_outlined),
+                                        labelText: 'Diagnóstico, daños o novedades',
+                                        alignLabelWithHint: true,
+                                      ),
+                                    ),
+                                  ],
+                                )
+                              : Row(
                             children: [
                               Expanded(
                                 child: TextField(
@@ -3628,7 +3742,39 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
+                          isCompact
+                              ? Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Row(
+                                      children: [
+                                        Icon(Icons.timeline_rounded),
+                                        SizedBox(width: 9),
+                                        Expanded(
+                                          child: Text(
+                                            'Novedades y avances del servicio',
+                                            style: TextStyle(
+                                              fontSize: 18,
+                                              fontWeight: FontWeight.w900,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 5),
+                                    Align(
+                                      alignment: Alignment.centerLeft,
+                                      child: TextButton.icon(
+                                        onPressed: () => setDialogState(
+                                          () => updateRows.add(_ServiceUpdateDraft()),
+                                        ),
+                                        icon: const Icon(Icons.add_circle_outline),
+                                        label: const Text('Agregar novedad'),
+                                      ),
+                                    ),
+                                  ],
+                                )
+                              : Row(
                             children: [
                               const Icon(Icons.timeline_rounded),
                               const SizedBox(width: 9),
@@ -3826,7 +3972,8 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
                               ),
                             ),
                           ),
-                          Table(
+                          if (!isCompact)
+                            Table(
                             columnWidths: const {
                               0: FlexColumnWidth(3),
                               1: FlexColumnWidth(1.3),
@@ -3937,6 +4084,60 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
                                 ),
                             ],
                           ),
+                          if (isCompact)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+                              child: Column(
+                                children: [
+                                  for (final row in partRows)
+                                    Container(
+                                      width: double.infinity,
+                                      margin: const EdgeInsets.only(bottom: 10),
+                                      padding: const EdgeInsets.all(12),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFF6F9FD),
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(color: const Color(0xFFB7C9DA)),
+                                      ),
+                                      child: Column(
+                                        children: [
+                                          tableField(row.name, hint: 'Repuesto'),
+                                          const Divider(height: 18),
+                                          tableField(row.brand, hint: 'Marca'),
+                                          const SizedBox(height: 10),
+                                          Row(
+                                            children: [
+                                              Expanded(child: tableField(row.quantity, keyboard: TextInputType.number, align: TextAlign.center, hint: 'Cant.')),
+                                              const SizedBox(width: 10),
+                                              Expanded(flex: 2, child: tableField(row.price, keyboard: TextInputType.number, align: TextAlign.right, money: true, hint: 'Valor unitario')),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 8),
+                                          Row(
+                                            children: [
+                                              Expanded(
+                                                child: Text(
+                                                  'Subtotal: ${commerceMoney(row.toLine().subtotalCents)}',
+                                                  textAlign: TextAlign.right,
+                                                  style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w900),
+                                                ),
+                                              ),
+                                              IconButton(
+                                                tooltip: 'Eliminar repuesto',
+                                                onPressed: partRows.length == 1 ? null : () => setDialogState(() {
+                                                  row.dispose();
+                                                  partRows.remove(row);
+                                                }),
+                                                icon: const Icon(Icons.delete_outline, color: Color(0xFFE53935)),
+                                              ),
+                                            ],
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
                           Align(
                             alignment: Alignment.centerLeft,
                             child: TextButton.icon(
@@ -3958,7 +4159,43 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(color: const Color(0xFF6DB6FF)),
                       ),
-                      child: Row(
+                      child: isCompact
+                          ? Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  '📷  Fotos del servicio',
+                                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+                                ),
+                                const SizedBox(height: 7),
+                                const Text(
+                                  'Toma o sube evidencias del trabajo realizado. Serán visibles para el cliente.',
+                                  style: TextStyle(color: Color(0xFFD7E8FA)),
+                                ),
+                                const SizedBox(height: 12),
+                                Wrap(
+                                  spacing: 10,
+                                  runSpacing: 10,
+                                  children: [
+                                    for (var index = 0; index < photos.length; index++) _ServicePhotoTile(
+                                      photo: photos[index],
+                                      onDelete: () => setDialogState(() => photos.removeAt(index)),
+                                    ),
+                                    OutlinedButton.icon(
+                                      onPressed: () => addPhotos(ImageSource.camera),
+                                      icon: const Icon(Icons.camera_alt_outlined),
+                                      label: const Text('Tomar foto'),
+                                    ),
+                                    OutlinedButton.icon(
+                                      onPressed: () => addPhotos(null),
+                                      icon: const Icon(Icons.upload_file_outlined),
+                                      label: const Text('Subir imágenes'),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            )
+                          : Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const Expanded(
@@ -4054,7 +4291,26 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
                         children: [
                           Padding(
                             padding: const EdgeInsets.all(13),
-                            child: Row(
+                            child: isCompact
+                                ? Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      const Row(
+                                        children: [
+                                          Icon(Icons.handyman_outlined),
+                                          SizedBox(width: 9),
+                                          Text('Mano de obra', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 5),
+                                      TextButton.icon(
+                                        onPressed: () => setDialogState(() => laborRows.add(_ServiceLaborDraft())),
+                                        icon: const Icon(Icons.add),
+                                        label: const Text('Agregar trabajo'),
+                                      ),
+                                    ],
+                                  )
+                                : Row(
                               children: [
                                 const Icon(Icons.handyman_outlined),
                                 const SizedBox(width: 9),
@@ -4080,7 +4336,39 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
                           for (final row in laborRows)
                             Padding(
                               padding: const EdgeInsets.fromLTRB(13, 0, 13, 8),
-                              child: Row(
+                              child: isCompact
+                                  ? Column(
+                                      children: [
+                                        TextField(
+                                          controller: row.description,
+                                          onChanged: (_) => setDialogState(() {}),
+                                          decoration: const InputDecoration(hintText: 'Trabajo realizado'),
+                                        ),
+                                        const SizedBox(height: 10),
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: TextField(
+                                                controller: row.price,
+                                                keyboardType: TextInputType.number,
+                                                textAlign: TextAlign.right,
+                                                inputFormatters: const [_MoneyThousandsFormatter()],
+                                                onChanged: (_) => setDialogState(() {}),
+                                                decoration: const InputDecoration(prefixText: '\$ ', hintText: 'Valor'),
+                                              ),
+                                            ),
+                                            IconButton(
+                                              onPressed: laborRows.length == 1 ? null : () => setDialogState(() {
+                                                row.dispose();
+                                                laborRows.remove(row);
+                                              }),
+                                              icon: const Icon(Icons.delete_outline, color: Color(0xFFE53935)),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                    )
+                                  : Row(
                                 children: [
                                   Expanded(
                                     child: TextField(
@@ -4135,7 +4423,31 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(color: const Color(0xFF75B6F4)),
                       ),
-                      child: Row(
+                      child: isCompact
+                          ? Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Row(
+                                  children: [
+                                    Icon(Icons.paid_rounded, color: Color(0xFFFFD24B), size: 30),
+                                    SizedBox(width: 11),
+                                    Text('Valor total a pagar', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+                                  ],
+                                ),
+                                const SizedBox(height: 12),
+                                Text('Repuestos ${commerceMoney(partsTotal)} · Mano de obra ${commerceMoney(laborTotal)}', style: const TextStyle(color: Color(0xFFC8DCF4), fontSize: 11)),
+                                const SizedBox(height: 6),
+                                Align(
+                                  alignment: Alignment.centerRight,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+                                    decoration: BoxDecoration(color: const Color(0xFF14BA56), borderRadius: BorderRadius.circular(9)),
+                                    child: Text(commerceMoney(total), style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
+                                  ),
+                                ),
+                              ],
+                            )
+                          : Row(
                         children: [
                           const Icon(
                             Icons.paid_rounded,
@@ -4186,7 +4498,23 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
                       ),
                     ),
                     const SizedBox(height: 20),
-                    Row(
+                    isCompact
+                        ? Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              FilledButton.icon(
+                                onPressed: () => Navigator.pop(dialogContext, true),
+                                icon: const Icon(Icons.publish_rounded),
+                                label: const Text('Publicar para el cliente'),
+                              ),
+                              const SizedBox(height: 6),
+                              TextButton(
+                                onPressed: () => Navigator.pop(dialogContext, false),
+                                child: const Text('Cancelar'),
+                              ),
+                            ],
+                          )
+                        : Row(
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: [
                         TextButton(
