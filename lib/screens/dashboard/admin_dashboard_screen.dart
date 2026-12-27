@@ -3482,6 +3482,10 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
               isDense: true,
               border: InputBorder.none,
               contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+              hintStyle: TextStyle(
+                color: Color(0xFF52606D),
+                fontWeight: FontWeight.w600,
+              ),
             ).copyWith(hintText: hint),
           );
           Future<void> addPhotos(ImageSource? source) async {
