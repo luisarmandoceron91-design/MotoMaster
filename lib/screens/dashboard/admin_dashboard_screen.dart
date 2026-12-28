@@ -4554,31 +4554,45 @@ class _WorkshopServicePanelState extends State<_WorkshopServicePanel> {
         .where((row) => row.description.isNotEmpty || row.priceCents > 0)
         .toList();
     if (saved != true) {
-      for (final row in partRows) {
-        row.dispose();
-      }
-      for (final row in laborRows) {
-        row.dispose();
-      }
-      for (final row in updateRows) {
-        row.dispose();
-      }
-      mechanic.dispose();
-      mileage.dispose();
-      diagnosis.dispose();
-      return false;
-    }
-    if (mechanic.text.trim().isEmpty ||
-        diagnosis.text.trim().isEmpty ||
-        (finalParts.isEmpty && finalLabor.isEmpty)) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Completa el mecánico, el diagnóstico y al menos un repuesto o trabajo antes de publicar.',
+      // Salir de la orden nunca descarta el trabajo del administrador. Se
+      // guarda como borrador privado; el cliente solo lo verá cuando se pulse
+      // "Publicar para el cliente".
+      final hasDraft =
+          mechanic.text.trim().isNotEmpty ||
+          mileage.text.trim().isNotEmpty ||
+          diagnosis.text.trim().isNotEmpty ||
+          finalParts.isNotEmpty ||
+          finalLabor.isNotEmpty ||
+          finalUpdates.isNotEmpty ||
+          photos.isNotEmpty;
+      if (hasDraft) {
+        try {
+          await _store.saveServiceReport(
+            appointment,
+            ClientServiceReport(
+              published: report.published,
+              mileage: mileage.text.trim(),
+              mechanicName: mechanic.text.trim(),
+              diagnosis: diagnosis.text.trim(),
+              parts: finalParts,
+              labor: finalLabor,
+              photosBase64: photos.map(base64Encode).toList(),
+              updates: finalUpdates,
             ),
-          ),
-        );
+          );
+          await _load();
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Borrador guardado. Puedes continuar después.')),
+            );
+          }
+        } on AppointmentPersistenceException {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('No se pudo guardar el borrador.')),
+            );
+          }
+        }
       }
       for (final row in partRows) {
         row.dispose();
