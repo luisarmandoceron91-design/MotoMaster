@@ -63,7 +63,7 @@ class _MotoMasterAppState extends State<MotoMasterApp> {
     return ValueListenableBuilder<WorkshopBrand>(
       valueListenable: widget.brandController,
       builder: (context, brand, _) => MaterialApp(
-        title: 'Gestión Inteligente para Talleres',
+        title: 'TrabMotos',
         debugShowCheckedModeBanner: false,
         locale: const Locale('es', 'CO'),
         supportedLocales: const [Locale('es', 'CO')],

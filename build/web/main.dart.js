@@ -138342,7 +138342,7 @@ A.b81.prototype={
 $3(a,b,c){var s,r=b.d
 r=A.EJ(B.bZ,A.bBo(B.P,B.N,A.a4(r),A.a4(r),B.agD),B.P,!0)
 s=this.a.a
-return new A.ya(new A.vl(s.c,s.d,s.e,null),"Gesti\xf3n Inteligente para Talleres",r,B.TG,B.beV,B.bcR,!1,null)},
+return new A.ya(new A.vl(s.c,s.d,s.e,null),"TrabMotos",r,B.TG,B.beV,B.bcR,!1,null)},
 $S:831}
 A.nL.prototype={
 a2(){return new A.TF()}}
