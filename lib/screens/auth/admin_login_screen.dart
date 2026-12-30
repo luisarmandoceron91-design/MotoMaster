@@ -605,6 +605,8 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
     });
     final intentStore = AdminOAuthIntentStore();
     try {
+      await widget.tenantContext.clear();
+      widget.brandController.value = WorkshopBrand.defaultBrand;
       await persistGoogleIntent(GoogleAccountIntent.administrator.name);
       await intentStore.markPending(GoogleAccountIntent.administrator);
       final started = await AuthService().signInWithGoogle(

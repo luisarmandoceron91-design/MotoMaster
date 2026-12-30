@@ -7,6 +7,11 @@ import 'workshop.dart';
 import 'workshop_identity.dart';
 
 class WorkshopRepository {
+  static bool requiresCreator(User user) =>
+      user.appMetadata['provider'] == 'google' ||
+      user.identities?.any((identity) => identity.provider == 'google') == true ||
+      (user.appMetadata['providers'] as List?)?.contains('google') == true;
+
   WorkshopRepository({SupabaseClient? client})
     : _client = client ?? ApiClient().client;
 
@@ -99,12 +104,13 @@ class WorkshopRepository {
   Future<List<Workshop>> listManaged() async {
     final user = _client.auth.currentUser;
     if (user == null) return const [];
+    final ownerOnly = requiresCreator(user);
     final memberships = await _client
         .from('workshop_members')
         .select('workshop_id')
         .eq('user_id', user.id)
         .eq('status', 'active')
-        .inFilter('role', ['owner', 'admin']);
+        .inFilter('role', ownerOnly ? ['owner'] : ['owner', 'admin']);
     final ids = memberships.map((row) => row['workshop_id'] as String).toList();
     if (ids.isEmpty) return const [];
     final rows = await _client
@@ -117,7 +123,9 @@ class WorkshopRepository {
         // el taller administrado más reciente, en vez del nombre alfabético de
         // una antigua plantilla (por ejemplo "MOTO MASTER").
         .order('created_at', ascending: false);
-    return rows.map(_workshopFromRow).toList();
+    if (_client.auth.currentUser?.id != user.id) return const [];
+    return rows.where((row) => !ownerOnly || row['created_by'] == user.id)
+        .map(_workshopFromRow).toList();
   }
 
   Future<void> joinAsClient(String workshopId) async {

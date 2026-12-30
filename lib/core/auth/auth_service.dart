@@ -101,6 +101,9 @@ class AuthService {
               )
               .toString()
         : 'io.supabase.motomaster://login-callback/';
+    if (currentSession != null) {
+      await _client.auth.signOut(scope: SignOutScope.local);
+    }
     return _client.auth.signInWithOAuth(
       OAuthProvider.google,
       redirectTo: redirectTo,

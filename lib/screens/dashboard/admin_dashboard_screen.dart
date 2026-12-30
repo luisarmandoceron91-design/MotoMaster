@@ -140,6 +140,11 @@ class _TrialAccessGate extends StatefulWidget {
 }
 
 class _TrialAccessGateState extends State<_TrialAccessGate> {
+  String? _verifiedUser;
+  String? _verifiedWorkshop;
+  bool _checking = false;
+  bool _denied = false;
+  StreamSubscription<AuthState>? _sessionChanges;
   final _trialExtensionService = TrialExtensionService();
   LocalWorkshopAdminAccount? _account;
   AdminAccessRole? _cloudAccessRole;
@@ -152,10 +157,25 @@ class _TrialAccessGateState extends State<_TrialAccessGate> {
   @override
   void initState() {
     super.initState();
+    if (ApiClient.cloudEnabled) {
+      _sessionChanges = ApiClient().client.auth.onAuthStateChange.listen((event) {
+        if (mounted && _verifiedUser != null &&
+            event.session?.user.id != _verifiedUser) {
+          setState(() => _denied = true);
+        }
+      });
+      widget.tenantContext.addListener(_tenantChanged);
+    }
     _refresh();
     _loadSupportContact();
     _listenForWorkshopAvailability();
     _timer = Timer.periodic(const Duration(seconds: 5), (_) => _refresh());
+  }
+
+  void _tenantChanged() {
+    if (_verifiedWorkshop != widget.tenantContext.currentTenantId) {
+      setState(() => _denied = true);
+    }
   }
 
   Future<void> _loadSupportContact() async {
@@ -186,6 +206,8 @@ class _TrialAccessGateState extends State<_TrialAccessGate> {
   @override
   void dispose() {
     _timer?.cancel();
+    _sessionChanges?.cancel();
+    widget.tenantContext.removeListener(_tenantChanged);
     if (_availabilityChannel != null) {
       ApiClient().client.removeChannel(_availabilityChannel!);
     }
@@ -193,6 +215,45 @@ class _TrialAccessGateState extends State<_TrialAccessGate> {
   }
 
   Future<void> _refresh() async {
+    if (_checking || _denied) return;
+    _checking = true;
+    try {
+      if (ApiClient.cloudEnabled) {
+        final client = ApiClient().client;
+        final id = widget.tenantContext.currentTenantId;
+        final uid = client.auth.currentUser?.id;
+        if (uid == null || id.isEmpty ||
+            (_verifiedUser != null && _verifiedUser != uid)) {
+          setState(() => _denied = true);
+          return;
+        }
+        final ownerOnly = WorkshopRepository.requiresCreator(client.auth.currentUser!);
+        final membership = await client.from('workshop_members')
+            .select('workshop_id, workshops!inner(created_by)')
+            .eq('workshop_id', id)
+            .eq('user_id', uid)
+            .eq('status', 'active')
+            .inFilter('role', ownerOnly ? ['owner'] : ['owner', 'admin']).maybeSingle();
+        if (!mounted) return;
+        if (membership == null ||
+            (ownerOnly && membership['workshops']?['created_by'] != uid) ||
+            client.auth.currentUser?.id != uid ||
+            widget.tenantContext.currentTenantId != id) {
+          setState(() => _denied = true);
+          return;
+        }
+        _verifiedUser = uid;
+        _verifiedWorkshop = id;
+      }
+      await _refreshAvailability();
+    } catch (_) {
+      if (mounted) setState(() => _denied = true);
+    } finally {
+      _checking = false;
+    }
+  }
+
+  Future<void> _refreshAvailability() async {
     LocalWorkshopAdminAccount? account;
     if (widget.store != null) {
       account = await widget.store!.loadAccount();
@@ -263,6 +324,23 @@ class _TrialAccessGateState extends State<_TrialAccessGate> {
 
   @override
   Widget build(BuildContext context) {
+    if (ApiClient.cloudEnabled) {
+      if (_denied) {
+        return Scaffold(body: Center(child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('No se pudo verificar tu acceso a este taller.'),
+            FilledButton(onPressed: widget.onDeactivated,
+              child: const Text('Volver al inicio de sesión')),
+          ],
+        )));
+      }
+      if (_verifiedUser == null ||
+          _verifiedUser != ApiClient().client.auth.currentUser?.id ||
+          _verifiedWorkshop != widget.tenantContext.currentTenantId) {
+        return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      }
+    }
     final account = _account;
     final cloudSuspended =
         widget.store == null &&

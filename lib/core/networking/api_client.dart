@@ -22,6 +22,7 @@ class ApiClient {
   /// (cliente o administrador) después de regresar desde Google.
   static String? _pendingGoogleIntent;
   static String? get pendingGoogleIntent => _pendingGoogleIntent;
+  static String? googleCallbackUserId;
 
   // Se captura antes de que el SDK intercambie el código y limpie la URL del
   // navegador. De esa forma el enlace del correo abre Nueva contraseña y no
@@ -77,10 +78,12 @@ class ApiClient {
         );
         if (_pendingPasswordRecovery) {
           _recoverySessionEstablished = response.session.user != null;
+        } else {
+          googleCallbackUserId = response.session.user?.id;
         }
-      } catch (error) {
+      } catch (_) {
         _recoverySessionEstablished = false;
-        debugPrint('No fue posible completar el retorno OAuth: $error');
+        await Supabase.instance.client.auth.signOut(scope: SignOutScope.local);
       }
     }
     _initialized = true;

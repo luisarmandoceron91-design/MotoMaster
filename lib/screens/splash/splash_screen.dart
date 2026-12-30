@@ -1,4 +1,6 @@
 import 'dart:math' as math;
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:supabase_flutter/supabase_flutter.dart' show SignOutScope;
 
 import 'package:flutter/material.dart';
 import '../../core/auth/admin_auth_controller.dart';
@@ -100,6 +102,35 @@ class _SplashScreenState extends State<SplashScreen>
         ),
       );
       return;
+    }
+    if (pendingGoogle != null && ApiClient().isInitialized &&
+        AuthService().isAuthenticated) {
+      final auth = ApiClient().client.auth;
+      var verified = false;
+      try {
+        final user = (await auth.getUser()).user;
+        verified = user != null && user.id == auth.currentUser?.id &&
+            (!kIsWeb || ApiClient.googleCallbackUserId == user.id) &&
+            user.emailConfirmedAt != null &&
+            user.identities?.any((identity) =>
+                identity.provider == 'google' &&
+                identity.identityData?['email']?.toString().toLowerCase() ==
+                    user.email?.toLowerCase()) == true;
+      } catch (_) {
+        verified = false;
+      }
+      if (!verified) {
+        await clearGoogleIntent();
+        await AdminOAuthIntentStore().clear();
+        await widget.tenantContext.clear();
+        await auth.signOut(scope: SignOutScope.local);
+        if (!mounted) return;
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(builder: (_) => _roleAccessScreen()),
+        );
+        return;
+      }
+      if (!mounted) return;
     }
     if (pendingGoogle == GoogleAccountIntent.administrator &&
         AuthService().isAuthenticated) {

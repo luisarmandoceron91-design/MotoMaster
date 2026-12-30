@@ -359,6 +359,7 @@ class _ClientLoginScreenState extends State<ClientLoginScreen> {
     });
     final intentStore = AdminOAuthIntentStore();
     try {
+      await widget.tenantContext.clear();
       await persistGoogleIntent(GoogleAccountIntent.client.name);
       await intentStore.markPending(GoogleAccountIntent.client);
       final started = await _auth.signInWithGoogle(
